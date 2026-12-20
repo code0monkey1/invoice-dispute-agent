@@ -88,7 +88,7 @@ def checks_for(root: Path, backend: bool, frontend: bool) -> tuple[list[tuple[st
     if backend:
         venv_python = root / ".venv" / "bin" / "python"
         python = str(venv_python) if venv_python.exists() else sys.executable
-        checks.append(("backend tests (pytest)", [python, "-m", "pytest", "-q", "-x", "-p", "no:cacheprovider"], root))
+        checks.append(("backend tests (pytest)", [python, "-m", "pytest", "-q", "-x", "--tb=short", "-p", "no:cacheprovider", "-p", "no:warnings"], root))
     if frontend:
         web = root / "frontend"
         bin_dir = web / "node_modules" / ".bin"
@@ -108,10 +108,10 @@ def run_check(name: str, command: list[str], cwd: Path, deadline: float) -> dict
     try:
         result = subprocess.run(command, cwd=cwd, capture_output=True, text=True, timeout=timeout, env=env)
         status = "passed" if result.returncode == 0 else "failed"
-        output = (result.stdout or "") + (result.stderr or "")
+        output = (result.stderr or "") + (result.stdout or "")  # the tail keeps the summary
     except subprocess.TimeoutExpired as exc:
         status = "timed out"
-        output = (exc.stdout or b"").decode(errors="replace") if isinstance(exc.stdout, bytes) else (exc.stdout or "")
+        output = exc.stdout.decode(errors="replace") if isinstance(exc.stdout, bytes) else (exc.stdout or "")
     except OSError as exc:
         status, output = "failed", str(exc)
     return {"name": name, "status": status, "seconds": time.monotonic() - started, "output": output}
