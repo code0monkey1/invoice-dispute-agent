@@ -24,7 +24,10 @@ graphify-out
 # Machine and personal tooling files
 .DS_Store
 /.agents/
-/.claude/
+/.claude/*
+# ...except the shared Stop hook (tests, types, lint before Claude finishes)
+!/.claude/settings.json
+!/.claude/hooks/
 /.codex/
 /.kiro/
 /.kombai/
