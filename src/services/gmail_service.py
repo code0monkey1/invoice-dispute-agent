@@ -9,8 +9,7 @@ from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 
 from google.oauth2.credentials import Credentials
-from google.auth.transport.requests import Request
-from googleapiclient.discovery import build
+from google.auth.transport.requests import AuthorizedSession, Request
 
 logger = logging.getLogger("invoicechaser")
 
@@ -27,6 +26,11 @@ SIGN_IN_SCOPES = [
 ]
 GMAIL_SEND_SCOPE = "https://www.googleapis.com/auth/gmail.send"
 SCOPES = SIGN_IN_SCOPES + [GMAIL_SEND_SCOPE]
+
+# Called directly: google-api-python-client adds 110 MB of API descriptions,
+# which made Vercel reinstall the server's packages on every cold start.
+GMAIL_SEND_URL = "https://gmail.googleapis.com/gmail/v1/users/me/messages/send"
+SEND_TIMEOUT_S = 60
 
 
 class GmailService:
@@ -50,7 +54,7 @@ class GmailService:
             scopes=SCOPES,
         )
         self._refresh_if_needed()
-        self.service = build("gmail", "v1", credentials=self.creds)
+        self.session = AuthorizedSession(self.creds)
 
     def _refresh_if_needed(self):
         if self.creds.expired and self.creds.refresh_token:
@@ -107,6 +111,10 @@ class GmailService:
         send_body = {"raw": raw}
         if thread_id:
             send_body["threadId"] = thread_id
-        result = self.service.users().messages().send(userId="me", body=send_body).execute()
+        response = self.session.post(GMAIL_SEND_URL, json=send_body, timeout=SEND_TIMEOUT_S)
+        if not response.ok:
+            # Google's reason, e.g. an expired grant; the caller logs it.
+            raise RuntimeError(f"Gmail refused the email ({response.status_code}): {response.text[:300]}")
+        result = response.json()
         logger.info(f"Email sent via Gmail: id={result['id']}, threadId={result['threadId']}")
         return {"id": result["id"], "threadId": result["threadId"]}

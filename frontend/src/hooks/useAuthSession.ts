@@ -15,6 +15,15 @@ function withOAuthState(url: string): string {
   return u.toString()
 }
 
+function hasToken(): boolean {
+  try {
+    return Boolean(localStorage.getItem('invoicechaser_token'))
+  } catch {
+    // No storage: the build-time render of the landing page, or a blocked browser.
+    return false
+  }
+}
+
 export function useAuthSession() {
   // The saved user renders immediately; the cached /me check below keeps
   // flags like gmail_connected current without blocking the first paint.
@@ -34,7 +43,7 @@ export function useAuthSession() {
       localStorage.setItem('invoicechaser_user', JSON.stringify(fresh))
       return fresh
     },
-    enabled: Boolean(localStorage.getItem('invoicechaser_token')),
+    enabled: hasToken(),
     staleTime: 5 * 60_000,
   })
   const user = me.data ?? savedUser

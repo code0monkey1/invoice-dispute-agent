@@ -175,13 +175,11 @@ def test_email_body_is_html_escaped_and_subject_cannot_inject_headers():
 
     sent = {}
 
-    class FakeMessages:
-        def send(self, userId, body):
-            sent.update(body)
-            return SimpleNamespace(execute=lambda: {"id": "m1", "threadId": "t1"})
+    def post(url, json, timeout):
+        sent.update(json)
+        return SimpleNamespace(ok=True, json=lambda: {"id": "m1", "threadId": "t1"})
 
-    fake_service = SimpleNamespace(users=lambda: SimpleNamespace(messages=lambda: FakeMessages()))
-    with patch.object(gmail_service, "build", return_value=fake_service):
+    with patch.object(gmail_service, "AuthorizedSession", return_value=SimpleNamespace(post=post)):
         svc = gmail_service.GmailService("u1", "access", "refresh")
         svc.creds = SimpleNamespace(expired=False)
         svc.send_email(

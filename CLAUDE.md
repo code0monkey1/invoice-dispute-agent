@@ -22,7 +22,9 @@ cd frontend && npm run lint      # ESLint
 ```
 
 ### Deployment
-Vercel serverless — `vercel.json` routes frontend to `frontend/dist`, backend to `api/index.py` (60s timeout).
+Vercel Services (`vercel.json`): `frontend` is served from the CDN, `backend` (`api/index.py`, 60s timeout) handles `/api/*` and `/docs`. Pages must never go through Python, which takes seconds to wake. Keep `requirements.txt` to what the server imports: past about 225 MB, Vercel reinstalls packages on every cold start.
+
+`npm run build` prerenders the landing page into `dist/index.html` (`src/prerender.tsx`), and `main.tsx` hydrates it. Its first render must not depend on browser state. Other screens are lazy-loaded in `App.tsx`.
 
 Conversation store: `DATABASE_URL` is Supabase's transaction pooler (6543), logged in as the `langgraph_checkpointer` role (never `postgres`). Create its tables with `python -m src.checkpoint_setup`, which also locks them down. Re-run it after upgrading `langgraph-checkpoint-postgres`: until then startup reports `migrations_behind` and falls back to memory. Ship code that reads `DATABASE_URL` before adding the variable to Vercel. `/api/health` → `checkpointer` shows which store is live; `status: "degraded"` means production is on memory, or a configured database failed.
 
@@ -31,7 +33,7 @@ Conversation store: `DATABASE_URL` is Supabase's transaction pooler (6543), logg
 ### Backend boundaries
 
 - **`api/index.py`** exports the module-level FastAPI app for Vercel. **`web/bootstrap.py`** composes the live dependencies; collaborators are read through the mutable `Deps` container at call time so tests can replace them after import.
-- **`web/app.py`**, **`web/identity.py`**, **`web/schemas.py`**, and **`web/routers/`** own HTTP setup, identity, validation and feature routes. `web/spa.py` serves `frontend/dist` when a frontend build exists. The API includes OAuth, sender profiles, invoice files/CRUD, chat, summaries/history, approvals, tracing, and the Resend inbound webhook at `/api/email/inbound`.
+- **`web/app.py`**, **`web/identity.py`**, **`web/schemas.py`**, and **`web/routers/`** own HTTP setup, identity, validation and feature routes. `web/spa.py` serves `frontend/dist` when a frontend build exists (local runs only; Vercel uses the CDN). The API includes OAuth, sender profiles, invoice files/CRUD, chat, summaries/history, approvals, tracing, and the Resend inbound webhook at `/api/email/inbound`.
 - **`src/domain/`** contains invoice rules, escalation policy, email wording, the duplicate-send window and the chat-topic guard. It imports only the standard library. Shared email wording preserves the original, distinct tool-result and approval-preview amount formatting.
 - **`src/ports.py`** defines store, email, session, tracing and clock protocols. **`src/usecases/`** owns application flows and depends only on ports and the domain. `src/usecases/invoices.py` owns invoice writes, including payment outcomes, escalation and settlement.
 - **`src/adapters/supabase/`** implements persistence over REST and encrypted OAuth token storage. **`src/adapters/agent_session.py`** owns invoice thread addressing, interrupt inspection and read-before-sync.
