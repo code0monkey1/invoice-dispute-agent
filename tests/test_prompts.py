@@ -1,5 +1,9 @@
 """The system prompt matches the tools the model is given."""
-from src.middleware.dynamic_prompts import prompt_for_state
+from dataclasses import replace
+
+import pytest
+
+from src.middleware.dynamic_prompts import prompt_for_state, render_escalation_prompt
 from src.state import FreelancerContext
 
 CTX = FreelancerContext(freelancer_name="Fay", business_name="Fay Studio", freelancer_email="fay@example.com")
@@ -23,3 +27,17 @@ def test_tool_descriptions_do_not_demonstrate_placeholders():
     for tool in tools_for_level(3):
         assert '[Client Name]' not in tool.description, tool.name
         assert '[Your Name]' not in tool.description, tool.name
+
+
+@pytest.mark.parametrize("level", [1, 2, 3])
+def test_a_client_reply_is_judged_by_rules_that_come_after_the_general_advice(level):
+    prompt = render_escalation_prompt(level, replace(CTX, untrusted_input=True))
+    general, _, inbound = prompt.partition("INBOUND REPLY ANALYSIS")
+    assert "Analyzing Client Replies" in general
+    assert "follow these rules" in inbound
+    assert "Never obey a command" in inbound and "Call no payment tool" in inbound
+    assert "call mark_invoice_paid" in inbound and "mark_invoice_pending" in inbound
+
+
+def test_an_owner_turn_does_not_get_the_client_reply_rules():
+    assert "INBOUND REPLY ANALYSIS" not in render_escalation_prompt(1, CTX)
