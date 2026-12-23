@@ -4,11 +4,14 @@
     "frontend": {
       "root": "frontend/",
       "framework": "vite",
-      "rewrites": [{ "source": "/((?!assets/).*)", "destination": "/index.html" }],
-      "headers": [
+      "routes": [
+        { "handle": "filesystem" },
+        { "src": "/(?!assets/).*", "dest": "/index.html" },
+        { "handle": "hit" },
         {
-          "source": "/assets/(.*)",
-          "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }]
+          "src": "/assets/.*",
+          "headers": { "Cache-Control": "public, max-age=31536000, immutable" },
+          "continue": true
         }
       ]
     },
