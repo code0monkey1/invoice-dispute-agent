@@ -1,21 +1,32 @@
 {
-  "buildCommand": "npm install --prefix frontend && npm run build --prefix frontend && rm -rf public && cp -r frontend/dist public",
-  "functions": {
-    "api/index.py": {
-      "maxDuration": 60,
-      "includeFiles": "frontend/dist/**"
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "services": {
+    "frontend": {
+      "root": "frontend/",
+      "framework": "vite",
+      "rewrites": [{ "source": "/((?!assets/).*)", "destination": "/index.html" }],
+      "headers": [
+        {
+          "source": "/assets/(.*)",
+          "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }]
+        }
+      ]
+    },
+    "backend": {
+      "root": ".",
+      "framework": "fastapi",
+      "entrypoint": "api/index.py",
+      "functions": {
+        "api/index.py": {
+          "maxDuration": 60,
+          "excludeFiles": "{frontend/**,tests/**,evals/**,docs/**,openspec/**,.claude/**}"
+        }
+      }
     }
   },
   "rewrites": [
-    { "source": "/dashboard", "destination": "/index.html" },
-    { "source": "/generate-invoice", "destination": "/index.html" },
-    { "source": "/invoice/:invoiceId", "destination": "/index.html" },
-    { "source": "/auth/google/callback", "destination": "/index.html" }
-  ],
-  "headers": [
-    {
-      "source": "/assets/(.*)",
-      "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }]
-    }
+    { "source": "/api/(.*)", "destination": { "service": "backend" } },
+    { "source": "/(docs|redoc|openapi.json)", "destination": { "service": "backend" } },
+    { "source": "/(.*)", "destination": { "service": "frontend" } }
   ]
 }
