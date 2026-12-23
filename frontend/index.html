@@ -36,15 +36,20 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
     <noscript><link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;600;700;800&family=Source+Serif+4:opsz,wght@8..60,400;8..60,600&display=swap" rel="stylesheet"></noscript>
+
+    <!-- The build puts the landing page's HTML in #root, so it shows before any
+         JavaScript runs. Hide it when this visit will show something else. -->
+    <style>.not-landing #root { visibility: hidden }</style>
+    <script>
+      try {
+        if (location.pathname !== '/' || localStorage.getItem('invoicechaser_user')) {
+          document.documentElement.classList.add('not-landing')
+        }
+      } catch { /* storage blocked: a signed-out visitor */ }
+    </script>
   </head>
   <body>
-    <div id="root"></div>
-    <!-- Readable content for crawlers and link scrapers that don't run JavaScript. -->
-    <noscript>
-      <h1>Overdue invoices, chased automatically.</h1>
-      <p>InvoiceChaser is an AI agent for freelancers and small studios. Drop in an overdue invoice PDF and the agent drafts each payment reminder and suggests when to get firmer, from friendly to formal to legal. Every email sends from your own Gmail, and only after you approve it.</p>
-      <p>Free to use. No credit card.</p>
-    </noscript>
+    <div id="root"><!--landing--></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

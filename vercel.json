@@ -1,9 +1,21 @@
 {
-  "buildCommand": "npm install --prefix frontend && npm run build --prefix frontend",
+  "buildCommand": "npm install --prefix frontend && npm run build --prefix frontend && rm -rf public && cp -r frontend/dist public",
   "functions": {
     "api/index.py": {
       "maxDuration": 60,
       "includeFiles": "frontend/dist/**"
     }
-  }
+  },
+  "rewrites": [
+    { "source": "/dashboard", "destination": "/index.html" },
+    { "source": "/generate-invoice", "destination": "/index.html" },
+    { "source": "/invoice/:invoiceId", "destination": "/index.html" },
+    { "source": "/auth/google/callback", "destination": "/index.html" }
+  ],
+  "headers": [
+    {
+      "source": "/assets/(.*)",
+      "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }]
+    }
+  ]
 }

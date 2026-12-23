@@ -84,6 +84,8 @@ async function requestForm<T>(path: string, formData: FormData): Promise<T> {
 }
 
 export const api = {
+  wake: () => request<unknown>('/api/health'),
+
   // Auth
   getGoogleAuthUrl: () =>
     request<{ url: string }>('/api/auth/google/url'),
