@@ -31,6 +31,7 @@ class Overview:
     pending: Any | None
     has_history: bool
     has_outbound: bool
+    communication_log: list[dict]  # recent emails, headers only
 
 
 def _settled(invoice: dict) -> bool:
@@ -62,12 +63,13 @@ class ConversationUseCases:
         snapshot = self._sessions.get_state(invoice["id"])
         values = getattr(snapshot, "values", None) or {}
         pending = self._sessions.pending_from_snapshot(snapshot)
-        flags = self._communications.communication_flags(invoice["id"])
+        log = self._communications.get_communication_log(invoice["id"])
         return Overview(
             state={**invoice_state(invoice), "communication_history": []},
             pending=None if _settled(invoice) else pending,
-            has_history=bool(values.get("messages")) or flags["has_history"],
-            has_outbound=flags["has_outbound"],
+            has_history=bool(values.get("messages")) or bool(log["entries"]),
+            has_outbound=log["has_outbound"],
+            communication_log=log["entries"],
         )
 
     def communications(self, invoice_id: str) -> list[dict]:

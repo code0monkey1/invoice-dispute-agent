@@ -3,7 +3,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import ChatPanel from '../ChatPanel';
-import type { AgentState, Message, SupabaseCommEntry } from '../../types';
+import type { AgentState, CommLogEntry, Message, SupabaseCommEntry } from '../../types';
 import { withQueryClient } from '../../test/queryClient';
 
 const mocks = vi.hoisted(() => ({
@@ -27,6 +27,7 @@ const mocks = vi.hoisted(() => ({
     };
     agentState: AgentState;
     communications: SupabaseCommEntry[];
+    communicationLog: CommLogEntry[];
     loading: boolean;
     lastEmailSent: null | { sent: boolean; id?: string; status?: string; note?: string };
     historyLoaded?: boolean;
@@ -104,6 +105,7 @@ beforeEach(() => {
     interrupt: null,
     agentState: baseState,
     communications: [],
+    communicationLog: [],
     loading: false,
     lastEmailSent: null,
     error: null,
@@ -176,6 +178,17 @@ describe('ChatPanel first-open invoice actions', () => {
     await waitFor(() => {
       expect(screen.queryByRole('button', { name: /create invoice email draft/i })).not.toBeInTheDocument();
     });
+  });
+
+  it('lists sent emails in the communication log without opening the history', () => {
+    mocks.hookState.communicationLog = [{
+      id: 1, type: 'Polite Reminder', subject: 'Friendly Reminder - INV-1', direction: 'outbound', timestamp: '2026-12-23T19:17:45Z',
+    }];
+
+    renderChat();
+
+    expect(screen.getByText('Friendly Reminder - INV-1')).toBeInTheDocument();
+    expect(screen.queryByText(/communications will appear here/i)).not.toBeInTheDocument();
   });
 
   it('hides first-open actions after chat messages exist', () => {

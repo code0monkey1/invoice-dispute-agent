@@ -67,3 +67,12 @@ def test_tools_still_require_the_invoice_identifier(tool):
     del state["invoice_id"]
     with pytest.raises(KeyError, match="invoice_id"):
         getattr(drafting, tool).func(runtime=SimpleNamespace(state=state, context=CONTEXT))
+
+
+@pytest.mark.parametrize("tool", DRAFT_TOOLS)
+def test_a_sender_trading_under_their_own_name_signs_once(tool):
+    sender = SimpleNamespace(freelancer_name="Dana Lee", freelancer_email="dana@studio.example",
+                             business_name="dana lee ", default_payment_terms="Net 15")
+    draft = render_draft(tool, dict(STATE), sender)
+    lines = [line.strip().lower() for line in draft.split("\n")]
+    assert lines.count("dana lee") == 1

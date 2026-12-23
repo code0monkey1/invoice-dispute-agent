@@ -685,15 +685,22 @@ def get_summary_communications(invoice_id: str) -> list[dict]:
             return rows
 
 
-def communication_flags(invoice_id: str) -> dict:
-    """Existence-only reads for the summary-first page; never retrieve bodies."""
-    def exists(direction=None):
-        query = [("invoice_id", f"eq.{invoice_id}"), ("select", "id"), ("limit", "1")]
-        if direction:
-            query.append(("direction", f"eq.{direction}"))
-        return bool(_supabase_rest_request("GET", "communication_history", query=query, timeout=SUMMARY_STORE_TIMEOUT_SECONDS))
-    outbound = exists('outbound')
-    return {'has_history': outbound or exists(), 'has_outbound': outbound}
+COMMUNICATION_LOG_LIMIT = 50
+
+
+def get_communication_log(invoice_id: str) -> dict:
+    """The newest emails' headers, oldest first, for the summary-first page; never retrieve bodies."""
+    def read(*extra):
+        return _supabase_rest_request(
+            "GET", "communication_history",
+            query=[("invoice_id", f"eq.{invoice_id}"), *extra], timeout=SUMMARY_STORE_TIMEOUT_SECONDS) or []
+
+    newest = read(("select", "id,type,subject,direction,timestamp"),
+                  ("order", "timestamp.desc,id.desc"), ("limit", str(COMMUNICATION_LOG_LIMIT)))
+    has_outbound = any(row.get("direction") == "outbound" for row in newest)
+    if not has_outbound and len(newest) == COMMUNICATION_LOG_LIMIT:
+        has_outbound = bool(read(("select", "id"), ("direction", "eq.outbound"), ("limit", "1")))
+    return {"entries": newest[::-1], "has_outbound": has_outbound}
 
 
 def get_communication_overviews(invoice_ids: list[str]) -> dict[str, dict]:

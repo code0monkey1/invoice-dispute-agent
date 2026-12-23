@@ -42,6 +42,9 @@ export interface SupabaseCommEntry {
   timestamp: string;
 }
 
+// A sent or received email without its body, for the communication log.
+export type CommLogEntry = Pick<SupabaseCommEntry, 'id' | 'type' | 'subject' | 'direction' | 'timestamp'>;
+
 export interface Message {
   type: string;
   content: unknown;
@@ -84,6 +87,7 @@ export interface ConversationSummary extends SummaryMetadata {
   interrupt: Interrupt | null;
   has_history: boolean;
   has_outbound: boolean;
+  communication_log?: CommLogEntry[];
   invoice_id: string;
   summary: string | null;
 }
@@ -102,6 +106,7 @@ export interface ChatResponse {
   email_status?: 'sent' | 'demo' | 'gmail_not_connected' | 'failed';
   email_note?: string;
   communications?: SupabaseCommEntry[];
+  communication_log?: CommLogEntry[];
 }
 
 export interface InvoiceCreateResponse {

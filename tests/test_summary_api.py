@@ -238,3 +238,31 @@ async def test_dashboard_never_returns_communication_bodies(client, fake_db, scr
     row = result.json()[0]
     assert row['communication_history'] == []
     assert row['communication_count'] == 1 and row['last_communication_direction'] == 'inbound'
+
+
+@pytest.mark.asyncio
+async def test_the_overview_lists_email_headers_without_bodies(client, fake_db, scripted):
+    from src.adapters.supabase import add_communication
+    headers = signed_in(fake_db)
+    inv = await create_invoice(client, headers)
+    add_communication(inv['id'], 'Polite Reminder', 'First', 'Private body', direction='outbound')
+    add_communication(inv['id'], 'client_reply', 'Second', 'Private reply', direction='inbound')
+    result = await client.get(f"/api/invoices/{inv['id']}/summary", headers=headers)
+    body = result.json()
+    assert [(e['subject'], e['direction']) for e in body['communication_log']] == [('First', 'outbound'), ('Second', 'inbound')]
+    assert body['has_outbound'] is True and body['has_history'] is True
+
+
+def test_the_log_reads_headers_only_and_finds_an_old_outbound_email(monkeypatch):
+    from src.adapters import supabase
+    queries = []
+
+    def request(method, table, query=None, **_):
+        queries.append(dict(query))
+        if ('direction', 'eq.outbound') in query:
+            return [{'id': 1}]
+        return [{'id': i, 'direction': 'inbound'} for i in range(supabase.COMMUNICATION_LOG_LIMIT + 1, 1, -1)]
+    monkeypatch.setattr(supabase, '_supabase_rest_request', request)
+    log = supabase.get_communication_log('x')
+    assert log['has_outbound'] is True and [log['entries'][0]['id'], log['entries'][-1]['id']] == [2, 51]
+    assert all('content' not in q['select'] and '*' not in q['select'] for q in queries)

@@ -187,6 +187,7 @@ export function useChat(invoiceId: string) {
     interrupt: data?.interrupt ?? null,
     agentState: data?.state ?? null,
     communications: fullHistoryVisible ? fullHistory.data?.communications ?? [] : [],
+    communicationLog: data?.communication_log ?? [],
     loading: busy,
     historyLoaded,
     hasHistory: data?.has_history ?? false,
