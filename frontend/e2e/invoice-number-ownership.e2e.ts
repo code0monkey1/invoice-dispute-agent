@@ -1,7 +1,7 @@
-import { expect, test, type Browser, type BrowserContextOptions, type Page } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
+import { film } from './film'
 
 const number = 'inv-1'
-const viewport = { width: 1280, height: 960 }
 
 async function enterDemo(page: Page, owner: string) {
   await page.goto('/')
@@ -37,38 +37,6 @@ async function verifyInvoice(page: Page, client: string, otherClient: string) {
   const response = await page.request.get('/api/invoices')
   expect(response.ok()).toBe(true)
   expect(await response.json()).toEqual([expect.objectContaining({ invoice_id: number, client_name: client })])
-}
-
-async function film<T>(
-  browser: Browser,
-  baseURL: string | undefined,
-  clip: string,
-  action: (page: Page) => Promise<T>,
-  storageState?: BrowserContextOptions['storageState'],
-) {
-  const info = test.info()
-  const recording = process.env.RECORD_FEATURE_EVIDENCE === '1'
-  const context = await browser.newContext({
-    baseURL,
-    viewport,
-    storageState,
-    recordVideo: recording ? { dir: info.outputPath('raw-video'), size: viewport } : undefined,
-  })
-  const page = await context.newPage()
-  const video = page.video()
-
-  try {
-    const result = await action(page)
-    // Leave the asserted result on-screen long enough to read in the recording.
-    if (recording) await new Promise(resolve => setTimeout(resolve, 900))
-    return result
-  } catch (error) {
-    await info.attach(clip, { body: await page.screenshot(), contentType: 'image/png' }).catch(() => undefined)
-    throw error
-  } finally {
-    await context.close()
-    if (video) await video.saveAs(info.outputPath('clips', clip + '.webm'))
-  }
 }
 
 test('invoice numbers are unique per owner', async ({ browser, baseURL }) => {

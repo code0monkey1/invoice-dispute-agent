@@ -35,10 +35,10 @@ class Session:
 
 class Log:
     def __init__(self, has_history=False, has_outbound=False):
-        self.flags = {"has_history": has_history, "has_outbound": has_outbound}
+        self.log = {"entries": [{"id": 1, "subject": "Reminder"}] if has_history else [], "has_outbound": has_outbound}
 
-    def communication_flags(self, invoice_id):
-        return self.flags
+    def get_communication_log(self, invoice_id):
+        return self.log
 
     def get_summary_communications(self, invoice_id):
         return [{"invoice_id": invoice_id, "subject": "Reminder"}]
@@ -98,6 +98,8 @@ def test_the_overview_reports_history_from_messages_or_the_log():
     assert conversations(Session(values={}), Log(has_history=True)).overview(INVOICE).has_history is True
     overview = conversations(Session(values={}), Log(has_outbound=True)).overview(INVOICE)
     assert overview.has_history is False and overview.has_outbound is True
+    assert conversations(Session(values={}), Log(has_history=True)).overview(INVOICE).communication_log == [
+        {"id": 1, "subject": "Reminder"}]
     assert overview.state["communication_history"] == [] and overview.state["invoice_id"] == "INV-1"
 
 

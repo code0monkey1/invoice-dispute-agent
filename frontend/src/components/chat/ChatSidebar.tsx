@@ -26,7 +26,7 @@ export function ChatSidebar({ panel }: { panel: ReturnType<typeof useChatPanel> 
     savingSender,
     interrupt,
     agentState,
-    communications,
+    communicationLog,
     loading,
     settle,
     sender,
@@ -291,9 +291,9 @@ export function ChatSidebar({ panel }: { panel: ReturnType<typeof useChatPanel> 
             <h3 className="text-xs font-bold text-body uppercase tracking-widest">Communication Log</h3>
           </div>
           <div className="p-5">
-            {communications.length ? (
+            {communicationLog.length ? (
               <div className="space-y-3">
-                {communications.slice().reverse().map((entry) => {
+                {communicationLog.slice().reverse().map((entry) => {
                   const isInbound = entry.direction === 'inbound'
                   return (
                     <div key={entry.id} className={`text-xs border-l-2 pl-3 py-1.5 ${isInbound ? 'border-ink' : 'border-line-2'}`}>

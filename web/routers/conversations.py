@@ -29,7 +29,8 @@ def create_conversations_router(
         view = conversations.overview(invoice)
         interrupt = approval_card(view.pending, invoice, caller.user()) if view.pending is not None else None
         return {"state": view.state, "interrupt": interrupt,
-                "has_history": view.has_history, "has_outbound": view.has_outbound}
+                "has_history": view.has_history, "has_outbound": view.has_outbound,
+                "communication_log": view.communication_log}
 
     @router.get("/api/invoices/{invoice_id}/summary")
     def get_conversation_summary(invoice_id: str, request: Request, caller: Caller = Depends(caller_dependency)):

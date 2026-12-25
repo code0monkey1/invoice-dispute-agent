@@ -217,6 +217,8 @@ class FakeDB:
             rows = self._filter(list(self.communications), params)
             if params.get("order") == "timestamp.asc":
                 rows = sorted(rows, key=lambda r: r.get("timestamp", ""))
+            elif params.get("order") == "timestamp.desc,id.desc":
+                rows = sorted(rows, key=lambda r: (r.get("timestamp", ""), r["id"]), reverse=True)
             start = int(params.get("offset", 0))
             return rows[start:start + int(params.get("limit", len(rows)))]
         if method == "POST":

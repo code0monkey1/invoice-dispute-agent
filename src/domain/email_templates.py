@@ -32,6 +32,23 @@ class Sender(Protocol):
     default_payment_terms: str
 
 
+def _same_name(business_name: str, freelancer_name: str) -> bool:
+    return business_name.strip().lower() == freelancer_name.strip().lower()
+
+
+def sign_off(sender: Sender, *, with_email: bool = True) -> str:
+    """The sender's name, business and email, one per line.
+
+    Freelancers often trade under their own name; it is then written once.
+    """
+    lines = [sender.freelancer_name]
+    if sender.business_name.strip() and not _same_name(sender.business_name, sender.freelancer_name):
+        lines.append(sender.business_name)
+    if with_email:
+        lines.append(sender.freelancer_email)
+    return "\n".join(lines)
+
+
 def fill_placeholders(text: str, *, client_name: str, freelancer_name: str,
                       business_name: str, freelancer_email: str) -> str:
     """Replace template placeholders like [Client Name] in an LLM-written email.
@@ -39,7 +56,7 @@ def fill_placeholders(text: str, *, client_name: str, freelancer_name: str,
     Known ones get the stored value; any other placeholder is removed so it is
     never sent to a client. Lines left empty by a removal are dropped.
     """
-    business = "" if business_name.strip().lower() == freelancer_name.strip().lower() else business_name
+    business = "" if _same_name(business_name, freelancer_name) else business_name
     known = {
         "client": client_name, "client name": client_name, "recipient name": client_name,
         "name": freelancer_name, "your name": freelancer_name, "sender name": freelancer_name,
@@ -87,7 +104,7 @@ def invoice_delivery_draft(state: dict, sender: Sender) -> str:
         f"The invoice total is ${total:,.2f}, the amount already paid is ${paid:,.2f}, "
         f"and the remaining balance due is ${balance:,.2f}.\n\n"
         "Please review these details and let me know if you have any questions.\n\n"
-        f"Best regards,\n{sender.freelancer_name}\n{sender.business_name}\n{sender.freelancer_email}"
+        f"Best regards,\n{sign_off(sender)}"
     )
     return fill_draft_from_context(draft, state, sender)
 
@@ -125,9 +142,7 @@ def render_draft(tool_name: str, state: dict, sender: Sender, *, tool_result: bo
             f"let me know the status of this payment at your earliest convenience.\n\n"
             f"If you've already sent the payment, please disregard this message.\n\n"
             f"Best regards,\n"
-            f"{sender.freelancer_name}\n"
-            f"{sender.business_name}\n"
-            f"{sender.freelancer_email}"
+            f"{sign_off(sender)}"
         )
     if tool_name == "draft_formal_demand_letter":
         return (
@@ -144,8 +159,7 @@ def render_draft(tool_name: str, state: dict, sender: Sender, *, tool_result: bo
             f"to avoid further action.\n\n"
             f"This letter serves as formal documentation of this outstanding debt.\n\n"
             f"Sincerely,\n"
-            f"{sender.freelancer_name}\n"
-            f"{sender.business_name}"
+            f"{sign_off(sender, with_email=False)}"
         )
     if tool_name == "draft_final_notice":
         return (
@@ -162,8 +176,6 @@ def render_draft(tool_name: str, state: dict, sender: Sender, *, tool_result: bo
             f"You may also be liable for court filing fees and additional costs.\n\n"
             f"This letter serves as evidence of attempted resolution prior to legal action.\n\n"
             f"All prior correspondence regarding this matter has been documented.\n\n"
-            f"{sender.freelancer_name}\n"
-            f"{sender.business_name}\n"
-            f"{sender.freelancer_email}"
+            f"{sign_off(sender)}"
         )
     return ""

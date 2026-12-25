@@ -8,5 +8,10 @@
     "mode": "test-summary",
     "target": "tests/test_create_validation.py::test_same_number_for_two_users_is_two_invoices",
     "description": "The API accepted the same invoice number for two different users and stored two separately owned invoices."
+  },
+  "reminder-sign-off-and-log": {
+    "mode": "browser-video",
+    "target": "e2e/reminder-sign-off-and-log.e2e.ts",
+    "description": "A freelancer trading under their own name approved a reminder signed with that name once, and the sent email appeared in the communication log without opening the history."
   }
 }
