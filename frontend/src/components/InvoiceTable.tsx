@@ -4,7 +4,7 @@ import { ChevronRight } from 'lucide-react'
 import EscalationBadge from './EscalationBadge'
 import { invoiceStatus } from './invoiceStatus'
 import type { InvoiceStatusKind } from './invoiceStatus'
-import { formatMoney, formatOverdue } from './format'
+import { formatMoney, formatOverdue, shownAmounts } from './format'
 import type { Invoice } from '../types'
 import { usePrefetchConversation } from '../hooks/usePrefetchConversation'
 
@@ -99,6 +99,7 @@ export default function InvoiceTable({ invoices, onSettle }: InvoiceTableProps) 
           <tbody>
             {visible.map(({ inv, status }) => {
               const style = STATUS_STYLE[status.kind]
+              const amounts = shownAmounts(inv)
               return (
                 <tr
                   key={inv.id}
@@ -123,9 +124,9 @@ export default function InvoiceTable({ invoices, onSettle }: InvoiceTableProps) 
                   </td>
                   <td className="px-5 py-4 hidden md:table-cell text-[16px] text-body tabular-nums">{inv.invoice_id || inv.id}</td>
                   <td className="px-5 py-4 text-right">
-                    <span className="text-[16px] font-semibold tabular-nums">{formatMoney(inv.balance_due ?? inv.invoice_amount)}</span>
-                    {inv.amount_paid > 0 && (
-                      <p className="text-[14px] text-muted tabular-nums">{formatMoney(inv.amount_paid)} paid</p>
+                    <span className="text-[16px] font-semibold tabular-nums">{formatMoney(amounts.balance)}</span>
+                    {amounts.paid > 0 && (
+                      <p className="text-[14px] text-muted tabular-nums">{formatMoney(amounts.paid)} paid</p>
                     )}
                   </td>
                   <td className="px-5 py-4 text-right hidden md:table-cell text-[16px] text-body tabular-nums">

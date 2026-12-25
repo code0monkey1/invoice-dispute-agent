@@ -13,5 +13,10 @@
     "mode": "browser-video",
     "target": "e2e/reminder-sign-off-and-log.e2e.ts",
     "description": "A freelancer trading under their own name approved a reminder signed with that name once, and the sent email appeared in the communication log without opening the history."
+  },
+  "settled-invoice": {
+    "mode": "browser-video",
+    "target": "e2e/settled-invoice.e2e.ts",
+    "description": "A freelancer marked an invoice as settled. It then showed no balance on the invoice page and the dashboard, and the communication log listed settling as an internal note instead of a sent email."
   }
 }

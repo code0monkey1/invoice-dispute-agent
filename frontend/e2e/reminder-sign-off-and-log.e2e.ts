@@ -1,25 +1,12 @@
-import { createHmac } from 'node:crypto'
 import { expect, test } from '@playwright/test'
 import { film } from './film'
-
-// The owner and signing secret of tests/browser_app.py, which only ever runs on localhost.
-const owner = { user_id: 'browser-owner', email: 'dana@example.test' }
-const secret = 'browser-test-secret-do-not-use-in-production'
-
-function ownerToken() {
-  const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url')
-  const unsigned = `${encode({ alg: 'HS256', typ: 'JWT' })}.${encode({ ...owner, exp: Math.floor(Date.now() / 1000) + 3600 })}`
-  return `${unsigned}.${createHmac('sha256', secret).update(unsigned).digest('base64url')}`
-}
+import { ownerToken, signIn } from './owner'
 
 test('a reminder is signed once and shows in the communication log', async ({ browser, baseURL }) => {
   const token = ownerToken()
 
   const visit = await film(browser, baseURL, '01-send-reminder', async page => {
-    await page.addInitScript(([token, email]) => {
-      localStorage.setItem('invoicechaser_token', token)
-      localStorage.setItem('invoicechaser_user', JSON.stringify({ id: 'browser-owner', email, name: 'Dana Lee' }))
-    }, [token, owner.email])
+    await signIn(page, token)
 
     const created = await page.request.post('/api/invoices', {
       headers: { Authorization: `Bearer ${token}` },

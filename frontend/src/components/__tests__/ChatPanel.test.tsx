@@ -191,6 +191,18 @@ describe('ChatPanel first-open invoice actions', () => {
     expect(screen.queryByText(/communications will appear here/i)).not.toBeInTheDocument();
   });
 
+  it('shows settling as an internal note, not as an email to the client', () => {
+    mocks.hookState.communicationLog = [{
+      id: 2, type: 'invoice_settled', subject: 'Marked as settled', direction: 'internal', timestamp: '2026-12-25T16:38:00Z',
+    }];
+
+    renderChat();
+
+    expect(screen.getByText('📝 Internal note')).toBeInTheDocument();
+    expect(screen.getByText('Marked as settled')).toBeInTheDocument();
+    expect(screen.queryByText(/invoice_settled|📤/i)).not.toBeInTheDocument();
+  });
+
   it('hides first-open actions after chat messages exist', () => {
     mocks.hookState.messages = [
       { type: 'HumanMessage', content: 'What is this invoice for?' },
@@ -360,6 +372,22 @@ describe('ChatPanel settling', () => {
     expect(await screen.findByText(/settled\. the agent has stopped/i)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /escalate to/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /mark as settled/i })).not.toBeInTheDocument();
+  });
+
+  it('shows a settled invoice as paid in full, whatever payments were recorded', async () => {
+    mocks.hookState.agentState = { ...baseState, status: 'paid', amount_paid: 100, balance_due: 1100 };
+    renderChat();
+
+    expect((await screen.findByText('Paid')).nextElementSibling).toHaveTextContent('$1,200.00');
+    expect(screen.getByText('Balance').nextElementSibling).toHaveTextContent('$0.00');
+  });
+
+  it('shows the recorded payments of an open invoice', async () => {
+    mocks.hookState.agentState = { ...baseState, amount_paid: 100, balance_due: 1100 };
+    renderChat();
+
+    expect((await screen.findByText('Paid')).nextElementSibling).toHaveTextContent('$100.00');
+    expect(screen.getByText('Balance').nextElementSibling).toHaveTextContent('$1,100.00');
   });
 });
 

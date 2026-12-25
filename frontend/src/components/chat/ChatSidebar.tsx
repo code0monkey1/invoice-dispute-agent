@@ -1,8 +1,15 @@
 import { FileText, Shield, MessageSquare, ChevronUp, Pencil, Check, X, User } from 'lucide-react'
 import EscalationBadge from '../EscalationBadge'
-import { formatPromiseDate } from '../format'
+import { formatPromiseDate, shownAmounts } from '../format'
 import type { useChatPanel } from '../../hooks/useChatPanel'
 import { SettleConfirmation } from './SettleConfirmation'
+
+// Internal entries, such as settling, were never sent to the client.
+function logLabel(entry: { direction: string; type: string }): string {
+  if (entry.direction === 'inbound') return '📩 Client Reply'
+  if (entry.direction === 'internal') return '📝 Internal note'
+  return `📤 ${entry.type}`
+}
 
 export function ChatSidebar({ panel }: { panel: ReturnType<typeof useChatPanel> }) {
   const {
@@ -112,8 +119,8 @@ export function ChatSidebar({ panel }: { panel: ReturnType<typeof useChatPanel> 
                     ['Client', agentState.client_name],
                     ['Email', agentState.client_email],
                     ['Original', `$${agentState.invoice_amount.toLocaleString('en-US', { minimumFractionDigits: 2 })}`],
-                    ['Paid', `$${agentState.amount_paid.toLocaleString('en-US', { minimumFractionDigits: 2 })}`],
-                    ['Balance', `$${agentState.balance_due.toLocaleString('en-US', { minimumFractionDigits: 2 })}`],
+                    ['Paid', `$${shownAmounts(agentState).paid.toLocaleString('en-US', { minimumFractionDigits: 2 })}`],
+                    ['Balance', `$${shownAmounts(agentState).balance.toLocaleString('en-US', { minimumFractionDigits: 2 })}`],
                     ['Status', STATUS_LABELS[agentState.status] ?? agentState.status],
                     ...(agentState.status === 'pending' && agentState.follow_up_date
                       ? [['Promised by', formatPromiseDate(agentState.follow_up_date)]]
@@ -299,7 +306,7 @@ export function ChatSidebar({ panel }: { panel: ReturnType<typeof useChatPanel> 
                     <div key={entry.id} className={`text-xs border-l-2 pl-3 py-1.5 ${isInbound ? 'border-ink' : 'border-line-2'}`}>
                       <div className="flex items-center justify-between gap-2">
                         <span className={`font-bold uppercase tracking-wider text-xs ${isInbound ? 'text-ink' : 'text-muted'}`}>
-                          {isInbound ? '📩 Client Reply' : `📤 ${entry.type}`}
+                          {logLabel(entry)}
                         </span>
                         <span className="text-muted text-xs font-medium">
                           {new Date(entry.timestamp).toLocaleDateString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
