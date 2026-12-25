@@ -166,6 +166,14 @@ describe('Dashboard', () => {
     expect(settleInvoice).toHaveBeenCalledWith('u1__inv__INV-1');
   });
 
+  it('lists a settled invoice with nothing left to pay', () => {
+    state.invoices = [inv('INV-1', { status: 'paid', invoice_amount: 1000, amount_paid: 0, balance_due: 1000 })];
+    renderDashboard();
+    const row = screen.getByText('INV-1 Client').closest('tr')!;
+    expect(within(row).getByText('$0.00')).toBeInTheDocument();
+    expect(within(row).getByText('$1,000.00 paid')).toBeInTheDocument();
+  });
+
   it('can cancel settling, and settled invoices have no settle button', async () => {
     state.invoices = [inv('INV-1'), inv('INV-2', { status: 'paid', balance_due: 0 })];
     renderDashboard();
