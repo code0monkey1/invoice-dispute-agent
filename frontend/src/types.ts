@@ -23,6 +23,25 @@ export interface Invoice {
   /** Set by GET /api/invoices: a draft or action is waiting for the user's approval. */
   awaiting_approval?: boolean;
   pending_action?: string | null;
+  /** The client sent payment details that wait for the user's decision. */
+  payment_proof_waiting?: boolean;
+}
+
+/** Payment details a client sent, compared with the invoice. Evidence, not a payment. */
+export interface PaymentProof {
+  id: string;
+  status: 'waiting' | 'accepted' | 'recorded' | 'dismissed' | 'undone';
+  verdict: 'matches' | 'partial' | 'unclear' | 'mismatch' | 'unreadable';
+  checks: { id: string; result: 'ok' | 'missing' | 'problem'; text: string }[];
+  amount: number | null;
+  currency: string | null;
+  paid_on: string | null;
+  reference: string | null;
+  email_subject: string | null;
+  email_text: string | null;
+  files: { name: string; size: number | null; available: boolean }[];
+  created_at: string | null;
+  decided_at: string | null;
 }
 
 export interface CommunicationEntry {

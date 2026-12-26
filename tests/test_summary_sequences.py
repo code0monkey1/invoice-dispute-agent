@@ -163,7 +163,7 @@ def test_new_sequence_fixture_triggers_the_required_summary_ci_job(tmp_path, mon
     monkeypatch.setenv('GITHUB_OUTPUT', str(output))
     monkeypatch.setattr(subprocess, 'check_output', lambda *a, **kw: 'evals/summary_sequences.json\n')
     exec(compile(script, '<CI changes classifier>', 'exec'), {})
-    assert dict(line.split('=') for line in output.read_text().splitlines()) == {'agent': 'false', 'summary': 'true'}
+    assert dict(line.split('=') for line in output.read_text().splitlines()) == {'agent': 'false', 'proof': 'false', 'summary': 'true'}
 
 
 @pytest.mark.parametrize('fail_sequences', [False, True])

@@ -11,6 +11,7 @@ export const qk = {
   history: (id: string) => ['invoice', id, 'history'] as const,
   sender: (id: string) => ['invoice', id, 'sender'] as const,
   senderProfile: ['senderProfile'] as const,
+  paymentProofs: (id: string) => ['invoice', id, 'payment-proofs'] as const,
   // Debug data: never saved to the device (see shouldPersistQuery).
   traces: (id: string) => ['invoice', id, 'traces'] as const,
 }
@@ -61,6 +62,16 @@ export const historyQuery = (invoiceId: string) =>
       mergeHistorySummary(previous as ChatResponse | undefined, incoming as ChatResponse)),
     // Client replies arrive by webhook, so a chat is re-checked often.
     staleTime: 10_000,
+  })
+
+export const paymentProofsQuery = (invoiceId: string) =>
+  queryOptions({
+    queryKey: qk.paymentProofs(invoiceId),
+    queryFn: () => api.getPaymentProofs(invoiceId),
+    staleTime: 10_000,
+    // They arrive by webhook, like the client replies they come with.
+    refetchInterval: HISTORY_POLL_MS,
+    refetchIntervalInBackground: false,
   })
 
 export const tracesQuery = (invoiceId: string) =>

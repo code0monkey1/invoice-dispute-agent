@@ -41,7 +41,7 @@ function ApprovalQueue({ invoices }: { invoices: Invoice[] }) {
         <ul className="mt-4 space-y-3">
           {waiting.map((inv) => {
             const status = invoiceStatus(inv)
-            const isDraft = inv.pending_action?.startsWith('draft_') ?? true
+            const isDraft = !inv.payment_proof_waiting && (inv.pending_action?.startsWith('draft_') ?? true)
             return (
               <li
                 key={inv.id}

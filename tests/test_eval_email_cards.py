@@ -292,6 +292,8 @@ async def test_email_regressions_replay_actual_api_cards_and_approval_boundary(c
     (".github/workflows/evals.yml", "true", "true"),
     ("src/services/conversation_summary.py", "false", "true"),
     ("frontend/src/components/DraftApproval.tsx", "false", "false"),
+    ("src/prompts/v1/payment_proof.txt", "false", "false"),
+    ("src/usecases/payment_proofs.py", "true", "false"),
 ])
 def test_routing_and_delivery_changes_require_the_agent_golden_gate(tmp_path, monkeypatch, changed_path, agent, summary):
     import os
@@ -307,7 +309,8 @@ def test_routing_and_delivery_changes_require_the_agent_golden_gate(tmp_path, mo
     monkeypatch.setattr(subprocess, "check_output", lambda *args, **kwargs: changed_path + "\n")
     exec(compile(python, "evals.yml:changes", "exec"), {})
     outputs = dict(line.split("=", 1) for line in output.read_text().splitlines())
-    assert outputs == {"agent": agent, "summary": summary}
+    proof = "payment_proof" in changed_path or changed_path.endswith("evals.yml")
+    assert outputs == {"agent": agent, "summary": summary, "proof": str(proof).lower()}
 
     required_gate = workflow["jobs"]["golden-set"]["steps"][0]["run"]
     skipped = subprocess.run(["bash", "-e"], input=required_gate, text=True, capture_output=True,

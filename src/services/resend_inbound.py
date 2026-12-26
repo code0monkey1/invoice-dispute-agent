@@ -21,6 +21,7 @@ import os
 import re
 import secrets
 import time
+import urllib.parse
 import urllib.request
 from email.utils import getaddresses
 
@@ -96,6 +97,42 @@ def fetch_received_email(email_id: str) -> dict:
     )
     with urllib.request.urlopen(req, timeout=15) as resp:
         return json.loads(resp.read())
+
+
+ATTACHMENT_HOST = "resend.app"
+
+
+def _attachment_url(url: str) -> str:
+    """The download link Resend gave us, refused unless it is https on Resend's own domain."""
+    parts = urllib.parse.urlsplit(url or "")
+    host = (parts.hostname or "").lower()
+    if parts.scheme != "https" or not any(
+        host == allowed or host.endswith("." + allowed) for allowed in (ATTACHMENT_HOST, "resend.com")
+    ):
+        raise ValueError("unexpected attachment host")
+    return url
+
+
+def fetch_attachment(email_id: str, attachment_id: str, max_bytes: int) -> bytes:
+    """Download one attachment of a received email. Raises ValueError if it is too large."""
+    if not RECEIVED_EMAIL_ID.fullmatch(email_id or "") or not RECEIVED_EMAIL_ID.fullmatch(attachment_id or ""):
+        raise ValueError("invalid attachment id")
+    req = urllib.request.Request(
+        f"{RESEND_API}/emails/receiving/{email_id}/attachments/{attachment_id}",
+        headers={
+            "Authorization": f"Bearer {os.getenv('RESEND_API_KEY', '')}",
+            "User-Agent": "invoicechaser/1.0",
+        },
+    )
+    with urllib.request.urlopen(req, timeout=10) as resp:
+        url = _attachment_url(json.loads(resp.read()).get("download_url"))
+    # The link carries its own signature: the API key is not sent to the file host.
+    with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "invoicechaser/1.0"}),
+                                timeout=10) as resp:
+        content = resp.read(max_bytes + 1)
+    if len(content) > max_bytes:
+        raise ValueError("attachment is too large")
+    return content
 
 
 def plain_text(email: dict) -> str:

@@ -16,8 +16,11 @@ from src.domain.invoice import invoice_state as invoice_state_from_db
 from src.observability import tracer
 from src.observability.tracer import langsmith_status
 from src.services.conversation_summary import ConversationSummaryService
+from src.invoice_parser import extract_pdf_text
 from src.services.gmail_service import GMAIL_SEND_SCOPE, SCOPES, SIGN_IN_SCOPES, GmailService
+from src.services.payment_proof_reader import read_payment_proof
 from src.services.resend_inbound import (
+    fetch_attachment,
     fetch_received_email,
     inbound_domain,
     new_reply_token,
@@ -31,6 +34,7 @@ from src.usecases.auth import AuthUseCases
 from src.usecases.conversations import ConversationUseCases
 from src.usecases.inbound_reply import InboundReplyUseCases
 from src.usecases.invoices import InvoiceUseCases
+from src.usecases.payment_proofs import PaymentProofUseCases
 from src.usecases.sender_profile import SenderProfileUseCases
 from web import presentation
 from web.agent_context import AgentContexts
@@ -62,6 +66,7 @@ from web.routers.conversations import create_conversations_router
 from web.routers.health import create_health_router
 from web.routers.inbound import create_inbound_router
 from web.routers.invoices import create_invoices_router
+from web.routers.payment_proofs import create_payment_proofs_router
 from web.routers.traces import create_traces_router
 from web.spa import register_spa
 
@@ -81,6 +86,8 @@ class Runtime:
             gmail_tokens=lambda user_id: self.deps.db.get_user_gmail_tokens(user_id),
             gmail_client=GmailService,
             fetch_inbound_email=fetch_received_email,
+            fetch_attachment=fetch_attachment,
+            read_payment_proof=read_payment_proof,
             db=database,
         )
         self.deps.agent_session = LangGraphAgentSession(lambda: self.deps.agent)
@@ -91,7 +98,16 @@ class Runtime:
         contexts = AgentContexts(live_db)
         runs = AgentRuns(self.deps)
         self.deps.run_agent = runs.run_agent_with_retry
-        invoices = InvoiceUseCases(live_db, live_db, live_session)
+        invoices = InvoiceUseCases(live_db, live_db, live_session, proofs=live_db)
+        payment_proofs = PaymentProofUseCases(
+            proofs=live_db,
+            store=live_db,
+            invoices=invoices,
+            fetch_attachment=lambda *args: self.deps.fetch_attachment(*args),
+            pdf_text=extract_pdf_text,
+            read_claim=lambda *args: self.deps.read_payment_proof(*args),
+            bucket=INVOICE_FILE_BUCKET,
+        )
         inbound = InboundReplyUseCases(
             invoices=live_db,
             communications=live_db,
@@ -101,7 +117,7 @@ class Runtime:
             inbound_domain=inbound_domain,
             new_token=new_reply_token,
         )
-        inbound_agent = InboundReplyAgent(self.deps, runs, contexts)
+        inbound_agent = InboundReplyAgent(self.deps, runs, contexts, payment_proofs)
         summaries = ConversationSummaryService(live_db, lambda: self.deps.agent)
         conversations = ConversationUseCases(live_session, live_db, summaries)
 
@@ -153,6 +169,10 @@ class Runtime:
             parse_limit=PARSE_LIMIT_PER_MINUTE,
             max_upload_bytes=MAX_UPLOAD_BYTES,
             file_bucket=INVOICE_FILE_BUCKET,
+        ))
+        self.app.include_router(create_payment_proofs_router(
+            payment_proofs=payment_proofs,
+            caller_dependency=get_caller,
         ))
         self.app.include_router(create_chat_router(
             deps=self.deps,

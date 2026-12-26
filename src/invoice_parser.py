@@ -12,6 +12,7 @@ from langchain.chat_models import init_chat_model
 from pydantic import BaseModel, Field
 
 MAX_INVOICE_TEXT_CHARS = 12000
+MAX_PDF_PAGES = 50
 
 
 class ParsedInvoice(BaseModel):
@@ -42,7 +43,7 @@ def validate_invoice_upload(filename: str, content_type: str | None) -> str:
 
 def extract_text_from_invoice(content: bytes, file_type: str) -> str:
     if file_type == "pdf":
-        return _extract_pdf_text(content)
+        return extract_pdf_text(content)
     if file_type == "docx":
         return _extract_docx_text(content)
     raise ValueError("Unsupported invoice file type.")
@@ -76,17 +77,21 @@ def parsed_invoice_payload(parsed: ParsedInvoice, raw_text: str) -> dict:
     }
 
 
-def _extract_pdf_text(content: bytes) -> str:
+def extract_pdf_text(content: bytes) -> str:
     from pypdf import PdfReader
 
     # A renamed or corrupt file is the user's error, not a server error.
     try:
         reader = PdfReader(io.BytesIO(content))
         parts = []
-        for page in reader.pages:
+        length = 0
+        for page in reader.pages[:MAX_PDF_PAGES]:
             page_text = page.extract_text() or ""
             if page_text:
                 parts.append(page_text)
+                length += len(page_text)
+            if length >= MAX_INVOICE_TEXT_CHARS:
+                break  # the rest would be cut off below, so don't spend time on it
     except Exception as exc:
         raise ValueError("This file isn't a readable PDF. Export the invoice as a PDF and try again.") from exc
     text = "\n".join(parts).strip()

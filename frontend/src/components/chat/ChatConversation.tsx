@@ -6,6 +6,7 @@ import DraftApproval from '../DraftApproval'
 import EscalationBadge from '../EscalationBadge'
 import TracePanel from '../TracePanel'
 import type { useChatPanel } from '../../hooks/useChatPanel'
+import { PaymentProofs } from './PaymentProofs'
 import { SettleConfirmation } from './SettleConfirmation'
 
 export function ChatConversation({ panel }: { panel: ReturnType<typeof useChatPanel> }) {
@@ -190,6 +191,7 @@ export function ChatConversation({ panel }: { panel: ReturnType<typeof useChatPa
             </section>
           )}
           </div>
+          {invoiceId && agentState?.status !== 'paid' && <PaymentProofs key={invoiceId} invoiceId={invoiceId} />}
           {interrupt && APPROVAL_TOOLS.includes(interrupt.tool) && (
             <DraftApproval
               interrupt={interrupt}

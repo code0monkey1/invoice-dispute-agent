@@ -25,6 +25,7 @@ jobs:
     outputs:
       agent: ${{ steps.paths.outputs.agent }}
       summary: ${{ steps.paths.outputs.summary }}
+      proof: ${{ steps.paths.outputs.proof }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -40,13 +41,15 @@ jobs:
           changed = [] if os.environ['EVENT'] == 'workflow_dispatch' else subprocess.check_output(
               ['git','diff','--name-only',os.environ['BASE'],os.environ['HEAD']],text=True).splitlines()
           summary_files = {'src/services/conversation_summary.py','src/prompts/v1/conversation_summary.txt','evals/summary.py','evals/summary_cases.json','evals/summary_sequences.json','src/usecases/conversations.py','web/routers/conversations.py','web/presentation.py','web/bootstrap.py','src/adapters/supabase/__init__.py','.github/workflows/evals.yml'}
+          proof_files = {'src/services/payment_proof_reader.py','src/domain/payment_proof.py','src/prompts/v1/payment_proof.txt','evals/payment_proof.py','evals/payment_proof_cases.yaml'}
           def agent_file(path):
-              return (path in {'src/agent.py','src/prompts.py','src/email_drafts.py','src/state.py','src/db.py','api/index.py','.github/workflows/evals.yml'} or path.startswith(('src/middleware/','src/tools/','src/domain/','src/usecases/','src/adapters/','web/'))
+              return path not in proof_files and (path in {'src/agent.py','src/prompts.py','src/email_drafts.py','src/state.py','src/db.py','api/index.py','.github/workflows/evals.yml'} or path.startswith(('src/middleware/','src/tools/','src/domain/','src/usecases/','src/adapters/','web/'))
                   or (path.startswith('src/prompts/') and path not in summary_files)
                   or (path.startswith('evals/') and not path.startswith(('evals/summary','evals/results/summary'))))
           dispatch = os.environ['EVENT'] == 'workflow_dispatch'
           with open(os.environ['GITHUB_OUTPUT'],'a') as f:
               f.write(f"agent={str(dispatch or any(agent_file(p) for p in changed)).lower()}\n")
+              f.write(f"proof={str(dispatch or any(p in proof_files or p in {'src/usecases/payment_proofs.py','.github/workflows/evals.yml'} for p in changed)).lower()}\n")
               f.write(f"summary={str(dispatch or any(p in summary_files for p in changed)).lower()}\n")
           PY
 
@@ -134,9 +137,41 @@ jobs:
             cat summary-eval-out/summary-latest.md >> "$GITHUB_STEP_SUMMARY"
           fi
 
+  payment-proof-evaluation:
+    # Reads payment details in client emails: one short call per case, about 25.
+    # After the other evals, because they share the same small model's quota.
+    needs: [changes, agent-evaluation, summary-evaluation]
+    if: always() && !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.proof == 'true' && (github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+      PAYMENT_PROOF_MODEL: ${{ vars.PAYMENT_PROOF_MODEL }}
+      LANGSMITH_TRACING: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Score the payment details cases
+        run: python -m evals.payment_proof --out-dir proof-eval-out --pace 5
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: payment-proof-eval-results
+          path: proof-eval-out/
+      - name: Save scorecard in job summary
+        if: always()
+        run: |
+          if [ -f proof-eval-out/payment-proof-latest.md ]; then
+            cat proof-eval-out/payment-proof-latest.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+
   golden-set:
     if: always()
-    needs: [changes, agent-evaluation]
+    needs: [changes, agent-evaluation, payment-proof-evaluation]
     runs-on: ubuntu-latest
     steps:
       - name: Enforce the chasing-agent evaluation
@@ -155,6 +190,24 @@ jobs:
           esac
           if [ "$RELEVANT" = "true" ] && [ "$EVALUATION" != "success" ]; then
             echo "::error::Relevant agent changes require a successful trusted evaluation."
+            exit 1
+          fi
+      - name: Enforce the payment details evaluation
+        env:
+          CLASSIFICATION: ${{ needs.changes.result }}
+          RELEVANT: ${{ needs.changes.outputs.proof }}
+          EVALUATION: ${{ needs.payment-proof-evaluation.result }}
+        run: |
+          if [ "$CLASSIFICATION" != "success" ]; then
+            echo "::error::Cannot establish which eval is required. Classification must succeed."
+            exit 1
+          fi
+          case "$RELEVANT" in
+            true|false) ;;
+            *) echo "::error::Missing or invalid eval classification."; exit 1 ;;
+          esac
+          if [ "$RELEVANT" = "true" ] && [ "$EVALUATION" != "success" ]; then
+            echo "::error::Changes to how payment details are read require a successful trusted evaluation."
             exit 1
           fi
 

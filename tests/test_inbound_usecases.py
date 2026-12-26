@@ -60,8 +60,9 @@ def test_verified_client_reply_is_delegated_after_fetching_the_body():
     store, fetched, handled = Store(invoice), [], []
     usecases = build(store, fetched)
 
-    status = usecases.process(event(), lambda *args: handled.append(args))
+    status = usecases.process(event(), lambda *args, **mail: handled.append((args, mail)))
 
     assert status == "stored"
     assert fetched == ["em-1"]
-    assert handled == [(invoice, "Sam <ap@acme.example>", "Re: invoice", "Paying Friday")]
+    assert handled == [((invoice, "Sam <ap@acme.example>", "Re: invoice", "Paying Friday"),
+                        {"email_id": "em-1", "attachments": []})]

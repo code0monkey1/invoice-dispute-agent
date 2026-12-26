@@ -18,5 +18,10 @@
     "mode": "browser-video",
     "target": "e2e/settled-invoice.e2e.ts",
     "description": "A freelancer marked an invoice as settled. It then showed no balance on the invoice page and the dashboard, and the communication log listed settling as an internal note instead of a sent email."
+  },
+  "client-payment-details": {
+    "mode": "browser-video",
+    "target": "e2e/client-payment-details.e2e.ts",
+    "description": "A client emailed a bank receipt. The invoice stayed open while the owner saw what the receipt says next to the invoice, settled it, and undid it. A part payment described only in an email was recorded after the owner's approval."
   }
 }

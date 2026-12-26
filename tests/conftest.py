@@ -57,11 +57,15 @@ def fake_db():
     def fake_download(bucket, object_path):
         return db.storage[object_path]
 
+    def fake_sign(bucket, object_path, expires_in):
+        return f"https://storage.example/{bucket}/{object_path}?expires={expires_in}"
+
     # Import lazily so env vars are set first.
     from src.adapters import supabase as db_module
     with patch.object(db_module, "_supabase_rest_request", side_effect=fake_request), \
          patch.object(db_module, "upload_invoice_file", side_effect=fake_upload), \
-         patch.object(db_module, "download_invoice_file", side_effect=fake_download):
+         patch.object(db_module, "download_invoice_file", side_effect=fake_download), \
+         patch.object(db_module, "sign_invoice_file", side_effect=fake_sign):
         yield db
 
 

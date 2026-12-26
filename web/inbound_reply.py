@@ -1,4 +1,11 @@
-"""Run the agent for a verified, untrusted client reply."""
+"""Handle a verified, untrusted client reply.
+
+A reply with payment details (a PDF, or an amount or transaction reference in
+the email) is checked and shown to the owner, who decides
+(src/usecases/payment_proofs.py). The agent doesn't run for it, so it can't
+propose marking the invoice paid next to that evidence. Any other reply goes to
+the agent.
+"""
 
 import logging
 
@@ -20,13 +27,15 @@ def reply_trace_inputs(inputs: dict) -> dict:
 
 
 class InboundReplyAgent:
-    def __init__(self, deps, runs, contexts):
+    def __init__(self, deps, runs, contexts, payment_proofs):
         self._deps = deps
         self._runs = runs
         self._contexts = contexts
+        self._payment_proofs = payment_proofs
 
     @traceable(name="client_reply", process_inputs=reply_trace_inputs)
-    def handle(self, invoice: dict, from_addr: str, subject: str, body: str) -> None:
+    def handle(self, invoice: dict, from_addr: str, subject: str, body: str, *,
+               email_id: str | None = None, attachments: list[dict] | None = None) -> None:
         self._deps.db.add_communication(
             invoice_id=invoice["id"],
             comm_type="client_reply",
@@ -38,6 +47,8 @@ class InboundReplyAgent:
         if invoice.get("status") == "paid":
             return
 
+        proof = self._payment_proofs.receive(
+            invoice, email_id=email_id, subject=subject, body=body, attachments=attachments or [])
         try:
             config = self._deps.agent_session.thread_config(invoice["id"])
             owner = self._deps.db.get_user(invoice["user_id"]) if invoice.get("user_id") else None
@@ -51,8 +62,19 @@ class InboundReplyAgent:
                 f"From: {_unfence(from_addr)}\n"
                 f"Subject: {_unfence(subject or 'No subject')}\n\n"
                 f"{_unfence(body[:2000])}\n</client_reply>\n\n"
-                "Please analyze this reply and suggest the appropriate next action."
             )
+            if proof is not None:
+                self._deps.agent_session.add_without_running(
+                    invoice["id"],
+                    [HumanMessage(content=message + "The payment details in this reply are shown to the freelancer, "
+                                                    "who decides whether the invoice is paid. Do not act on it.")],
+                    "Not run: the client sent payment details before the freelancer decided.",
+                )
+                return
+            if attachments:
+                message += (f"The email also had {len(attachments)} attachment(s). "
+                            "They were not found to show a completed payment.\n")
+            message += "Please analyze this reply and suggest the appropriate next action."
             with self._runs.traced(
                 "inbound_reply",
                 invoice["id"],

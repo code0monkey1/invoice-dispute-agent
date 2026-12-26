@@ -80,6 +80,7 @@ vi.mock('../../api', () => ({
     }),
     updateDetails: vi.fn(),
     updateSender: vi.fn(),
+    getPaymentProofs: vi.fn().mockResolvedValue([]),
     getTraces: vi.fn().mockResolvedValue({ runs: [], next_before: null }),
   },
 }));

@@ -1186,6 +1186,375 @@
     "summary": "Get Invoice History"
    }
   },
+  "/api/invoices/{invoice_id}/payment-proofs": {
+   "get": {
+    "description": "Payment details the client sent for this invoice, newest first.",
+    "operationId": "list_payment_proofs_api_invoices__invoice_id__payment_proofs_get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "invoice_id",
+      "required": true,
+      "schema": {
+       "title": "Invoice Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "List Payment Proofs"
+   }
+  },
+  "/api/invoices/{invoice_id}/payment-proofs/{proof_id}/dismiss": {
+   "post": {
+    "description": "The owner says this isn't a payment. The invoice doesn't change.",
+    "operationId": "dismiss_payment_proof_api_invoices__invoice_id__payment_proofs__proof_id__dismiss_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "invoice_id",
+      "required": true,
+      "schema": {
+       "title": "Invoice Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "proof_id",
+      "required": true,
+      "schema": {
+       "title": "Proof Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Dismiss Payment Proof"
+   }
+  },
+  "/api/invoices/{invoice_id}/payment-proofs/{proof_id}/files/{index}": {
+   "get": {
+    "description": "A link to a PDF the client sent. It works for a few minutes.",
+    "operationId": "get_payment_proof_file_api_invoices__invoice_id__payment_proofs__proof_id__files__index__get",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "invoice_id",
+      "required": true,
+      "schema": {
+       "title": "Invoice Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "proof_id",
+      "required": true,
+      "schema": {
+       "title": "Proof Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "index",
+      "required": true,
+      "schema": {
+       "title": "Index",
+       "type": "integer"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Get Payment Proof File"
+   }
+  },
+  "/api/invoices/{invoice_id}/payment-proofs/{proof_id}/record-payment": {
+   "post": {
+    "description": "The owner confirms a part payment arrived: record it and keep chasing the rest.",
+    "operationId": "record_payment_from_proof_api_invoices__invoice_id__payment_proofs__proof_id__record_payment_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "invoice_id",
+      "required": true,
+      "schema": {
+       "title": "Invoice Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "proof_id",
+      "required": true,
+      "schema": {
+       "title": "Proof Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Record Payment From Proof"
+   }
+  },
+  "/api/invoices/{invoice_id}/payment-proofs/{proof_id}/settle": {
+   "post": {
+    "description": "The owner confirms the money arrived: settle the invoice with this evidence.",
+    "operationId": "settle_on_payment_proof_api_invoices__invoice_id__payment_proofs__proof_id__settle_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "invoice_id",
+      "required": true,
+      "schema": {
+       "title": "Invoice Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "path",
+      "name": "proof_id",
+      "required": true,
+      "schema": {
+       "title": "Proof Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Settle On Payment Proof"
+   }
+  },
+  "/api/invoices/{invoice_id}/reopen": {
+   "post": {
+    "description": "Undo a settlement.",
+    "operationId": "reopen_invoice_api_invoices__invoice_id__reopen_post",
+    "parameters": [
+     {
+      "in": "path",
+      "name": "invoice_id",
+      "required": true,
+      "schema": {
+       "title": "Invoice Id",
+       "type": "string"
+      }
+     },
+     {
+      "in": "header",
+      "name": "authorization",
+      "required": false,
+      "schema": {
+       "anyOf": [
+        {
+         "type": "string"
+        },
+        {
+         "type": "null"
+        }
+       ],
+       "title": "Authorization"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "content": {
+       "application/json": {
+        "schema": {}
+       }
+      },
+      "description": "Successful Response"
+     },
+     "422": {
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/HTTPValidationError"
+        }
+       }
+      },
+      "description": "Validation Error"
+     }
+    },
+    "summary": "Reopen Invoice"
+   }
+  },
   "/api/invoices/{invoice_id}/resume": {
    "post": {
     "operationId": "resume_api_invoices__invoice_id__resume_post",

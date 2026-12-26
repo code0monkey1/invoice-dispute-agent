@@ -38,6 +38,15 @@ describe('invoiceStatus', () => {
     expect(s.kind).toBe('paid');
   });
 
+  it('puts payment details from the client before a waiting draft', () => {
+    const s = invoiceStatus(invoice({ payment_proof_waiting: true, awaiting_approval: true }));
+    expect(s).toEqual({ kind: 'you', label: 'Payment details to check' });
+  });
+
+  it('has nothing to check once the invoice is settled', () => {
+    expect(invoiceStatus(invoice({ status: 'paid', payment_proof_waiting: true })).kind).toBe('paid');
+  });
+
   it('says the agent is waiting on the client after an email went out', () => {
     const history = [{ direction: 'outbound', type: 'email', content: '', timestamp: '2026-04-16' }];
     expect(invoiceStatus(invoice({ communication_history: history })).label).toBe('Waiting for the client');

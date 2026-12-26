@@ -31,6 +31,9 @@ function promiseStatus(invoice: Invoice, today: Date): InvoiceStatus {
 export function invoiceStatus(invoice: Invoice, today: Date = new Date()): InvoiceStatus {
   if (invoice.status === 'paid') return { kind: 'paid', label: 'Settled' }
 
+  // Before any waiting draft: chasing a client who has shown a payment is the worse mistake.
+  if (invoice.payment_proof_waiting) return { kind: 'you', label: 'Payment details to check' }
+
   if (invoice.awaiting_approval) {
     const label = (invoice.pending_action && DRAFT_LABELS[invoice.pending_action]) || 'Draft ready for you'
     return { kind: 'you', label }

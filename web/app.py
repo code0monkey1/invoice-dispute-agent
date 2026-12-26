@@ -35,6 +35,8 @@ class Deps:
     gmail_tokens: Any = None         # (user_id) -> (access, refresh) or None
     gmail_client: Any = None         # (user_id, access, refresh, persist_tokens) -> Gmail adapter
     fetch_inbound_email: Any = None  # (email_id) -> the received email
+    fetch_attachment: Any = None     # (email_id, attachment_id, max_bytes) -> bytes
+    read_payment_proof: Any = None   # (email text, [{name, text}]) -> what they say about a payment
     db: Any = None                   # users, invoices, communications, traces and invoice files
 
 

@@ -1,6 +1,7 @@
 """Test-only localhost app with the real routes and an isolated Supabase stand-in."""
 
 import os
+import re
 from unittest.mock import patch
 
 import uvicorn
@@ -8,7 +9,7 @@ from langchain_core.messages import AIMessage, HumanMessage
 from langchain_core.outputs import ChatGeneration, ChatResult
 from langgraph.checkpoint.memory import MemorySaver
 
-from tests.fakes import FakeDB, ScriptedModel, tool_call
+from tests.fakes import FakeDB, ScriptedModel, pdf, tool_call
 
 # A signed-in freelancer; tests sign their own token for this id with SECRET_KEY.
 OWNER = {"id": "browser-owner", "email": "dana@example.test", "name": "Dana Lee"}
@@ -23,6 +24,29 @@ class ReminderModel(ScriptedModel):
         return ChatResult(generations=[ChatGeneration(message=reply)])
 
 
+# What a client can send, by the email id in the webhook that announces it.
+RECEIPT_EMAIL, PART_PAYMENT_EMAIL = "client-sends-a-receipt", "client-paid-a-part"
+INBOUND = {
+    RECEIPT_EMAIL: {
+        "text": "Hi Dana,\n\nThe invoice is paid. The bank's receipt is attached.\n\nMaple Studio",
+        "attachments": [{"id": "receipt-file", "filename": "bank-receipt.pdf", "content_type": "application/pdf"}],
+    },
+    PART_PAYMENT_EMAIL: {
+        "text": "We paid $400.00 by bank transfer on 2026-12-22. Transaction ID: FT-60233. The rest follows in January.",
+    },
+}
+RECEIPT = pdf(["First Harbor Bank", "Payment completed", "We paid $1,200.00 on 2026-12-21",
+               "Transaction ID: FT-58120", "For invoice INV-31"])
+
+
+def read_payment(email: str, documents: list[dict]) -> dict:
+    """Stands in for the model that reads the client's email and PDFs."""
+    text = "\n".join([*(d["text"] for d in documents), email])
+    paid = re.search(r"We paid \$([\d,.]+)[^\n]*? on (\d{4}-\d\d-\d\d)", text)
+    return {"status": "completed", "amount": float(paid[1].replace(",", "")), "currency": "USD", "paid_on": paid[2],
+            "reference": re.search(r"Transaction ID: ([\w-]+)", text)[1], "quote": paid[0]}
+
+
 def main() -> None:
     os.environ.update(
         PYTHON_DOTENV_DISABLED="1",
@@ -33,10 +57,13 @@ def main() -> None:
         SUPABASE_URL="http://127.0.0.1:1",
         SUPABASE_KEY="browser-test",
         SECRET_KEY="browser-test-secret-do-not-use-in-production",
+        RESEND_INBOUND_DOMAIN="inbound.example.test",
+        RESEND_WEBHOOK_SECRET="whsec_YnJvd3Nlci10ZXN0LXdlYmhvb2stc2VjcmV0",  # "browser-test-webhook-secret"
     )
 
     from api.index import app, deps
     from src.agent import build_agent
+    from src.domain.invoice import parse_public_invoice_id
     from src.services import conversation_summary
 
     store = FakeDB()
@@ -45,10 +72,22 @@ def main() -> None:
     deps.gmail_tokens = lambda user_id: ("access", "refresh")
     deps.send_email = lambda *args, **kwargs: {"id": "browser-message", "threadId": "browser-thread"}
 
+    deps.fetch_inbound_email = INBOUND.__getitem__
+    deps.fetch_attachment = lambda email_id, attachment_id, max_bytes: RECEIPT
+    deps.read_payment_proof = read_payment
+
+    def by_reply_token(token):
+        """A test can't see the real token, so here inv31 is the token of INV-31."""
+        return next((row for row in store.invoices.values()
+                     if parse_public_invoice_id(row["id"]).replace("-", "").lower() == token), None)
+
     def request(method, table, query=None, payload=None, prefer=None, **_):
         return store.handle(method, [table], query=query, payload=payload, prefer=prefer)
 
     with (patch.object(deps.db, "_supabase_rest_request", side_effect=request),
+          patch.object(deps.db, "get_invoice_by_reply_token", side_effect=by_reply_token),
+          patch.object(deps.db, "upload_invoice_file", side_effect=lambda bucket, path, *_: path),
+          patch.object(deps.db, "sign_invoice_file", return_value="https://files.example.test/bank-receipt.pdf"),
           patch.object(conversation_summary, "_call_model", return_value="A reminder was sent to the client.")):
         uvicorn.run(app, host="127.0.0.1", port=8769)
 

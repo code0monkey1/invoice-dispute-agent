@@ -19,7 +19,7 @@ from src.domain.invoice import (
     is_escalation_level,
     parse_public_invoice_id,
 )
-from src.ports import AgentSession, CommunicationLog, InvoiceStore
+from src.ports import AgentSession, CommunicationLog, InvoiceStore, PaymentProofStore
 
 logger = logging.getLogger("invoicechaser")
 
@@ -33,6 +33,10 @@ class InvoiceExists(ValueError):
 
 class InvalidStoragePath(ValueError):
     """A generated invoice points at a file outside the caller's own folder. args[0] is that folder."""
+
+
+class CannotReopen(ValueError):
+    """Nothing would be owed on the reopened invoice, or it isn't settled."""
 
 
 class InvalidDueDate(ValueError):
@@ -59,10 +63,12 @@ def present_invoice(invoice: dict | None) -> dict | None:
 
 
 class InvoiceUseCases:
-    def __init__(self, invoices: InvoiceStore, communications: CommunicationLog, sessions: AgentSession):
+    def __init__(self, invoices: InvoiceStore, communications: CommunicationLog, sessions: AgentSession,
+                 proofs: PaymentProofStore | None = None):
         self._invoices = invoices
         self._communications = communications
         self._sessions = sessions
+        self._proofs = proofs
 
     def exists(self, user_id: str, public_id: str) -> bool:
         return bool(self._invoices.get_invoice(build_invoice_storage_id(user_id, public_id)))
@@ -175,11 +181,23 @@ class InvoiceUseCases:
         open_ids = [row["id"] for row in presented if row.get("status") != "paid"]
         with ThreadPoolExecutor(max_workers=8) as pool:
             actions = dict(zip(open_ids, pool.map(self.pending_approval_action, open_ids)))
+        proofs = self._waiting_proofs(open_ids)
         for row in presented:
             action = actions.get(row["id"])
             row["pending_action"] = action
             row["awaiting_approval"] = action is not None
+            row["payment_proof_waiting"] = row["id"] in proofs
         return presented
+
+    def _waiting_proofs(self, invoice_ids: list[str]) -> set[str]:
+        """Invoices with payment details for the owner to decide on. The list loads without them."""
+        if self._proofs is None or not invoice_ids:
+            return set()
+        try:
+            return self._proofs.invoices_with_waiting_proof(invoice_ids)
+        except Exception:
+            logger.exception("Could not read waiting payment proofs")
+            return set()
 
     def pending_approval_action(self, invoice_id: str) -> str | None:
         """The tool name of a draft waiting for the user's approval, if any."""
@@ -205,18 +223,65 @@ class InvoiceUseCases:
         if updates:
             self._invoices.update_invoice(invoice_id, **updates)
 
-    def settle(self, invoice_id: str, user_id: str | None) -> dict:
-        """Mark the invoice paid and log it, exactly once, then tell the agent. Returns the invoice."""
+    def settle(self, invoice_id: str, user_id: str | None, *, evidence: str | None = None) -> dict:
+        """Mark the invoice paid and log it, exactly once, then tell the agent. Returns the invoice.
+
+        *evidence* describes the client's payment details, when the owner settled on them.
+        """
         if self._invoices.mark_invoice_settled(invoice_id):
             self._communications.add_communication(
                 invoice_id=invoice_id,
                 comm_type="invoice_settled",
                 subject="Marked as settled",
-                content="Marked as settled. The agent will take no further action on this invoice.",
+                content="Marked as settled. The agent will take no further action on this invoice."
+                        + (f" The owner approved the client's payment details: {evidence}." if evidence else ""),
                 direction="internal",
                 user_id=user_id,
             )
             self.sync_session(invoice_id)
+        return self._presented(invoice_id)
+
+    def record_payment(self, invoice_id: str, user_id: str | None, amount: float, *, evidence: str) -> dict:
+        """Add a part payment the owner approved. The invoice is settled if it covers the rest."""
+        invoice = self._invoices.get_invoice(invoice_id)
+        if invoice and invoice.get("status") != "paid":
+            paid = min(float(invoice["invoice_amount"]), float(invoice.get("amount_paid") or 0) + amount)
+            self._invoices.update_invoice(invoice_id, only_if_unpaid=True, amount_paid=round(paid, 2))
+            self._communications.add_communication(
+                invoice_id=invoice_id,
+                comm_type="payment_recorded",
+                subject=f"Recorded a payment of ${amount:,.2f}",
+                content=f"The owner approved the client's payment details: {evidence}.",
+                direction="internal",
+                user_id=user_id,
+            )
+            self.sync_session(invoice_id)
+        return self._presented(invoice_id)
+
+    def reopen(self, invoice_id: str, user_id: str | None) -> dict:
+        """Undo a settlement: the chase can go on from where it was. Returns the invoice.
+
+        Raises CannotReopen if the recorded payments cover the whole invoice:
+        settling leaves those alone, so there is nothing to undo.
+        """
+        invoice = self._invoices.get_invoice(invoice_id)
+        if compute_balance(invoice["invoice_amount"], invoice.get("amount_paid") or 0) <= 0:
+            raise CannotReopen("The recorded payments cover this whole invoice, so there is nothing left to chase.")
+        # The promised date survives settling, and is only ever set with "pending".
+        status = "pending" if invoice.get("follow_up_date") else "active"
+        if self._invoices.mark_invoice_reopened(invoice_id, status):
+            self._communications.add_communication(
+                invoice_id=invoice_id,
+                comm_type="invoice_reopened",
+                subject="Reopened",
+                content="The owner undid the settlement. The invoice is not paid and the balance is owed again.",
+                direction="internal",
+                user_id=user_id,
+            )
+            self.sync_session(invoice_id)
+        return self._presented(invoice_id)
+
+    def _presented(self, invoice_id: str) -> dict:
         updated = self._invoices.get_invoice(invoice_id)
         updated["communication_history"] = []
         return present_invoice(updated)

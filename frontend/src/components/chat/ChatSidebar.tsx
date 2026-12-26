@@ -2,6 +2,8 @@ import { FileText, Shield, MessageSquare, ChevronUp, Pencil, Check, X, User } fr
 import EscalationBadge from '../EscalationBadge'
 import { formatPromiseDate, shownAmounts } from '../format'
 import type { useChatPanel } from '../../hooks/useChatPanel'
+import { DecidedPaymentProofs } from './PaymentProofs'
+import { SettledNotice } from './SettledNotice'
 import { SettleConfirmation } from './SettleConfirmation'
 
 // Internal entries, such as settling, were never sent to the client.
@@ -13,6 +15,7 @@ function logLabel(entry: { direction: string; type: string }): string {
 
 export function ChatSidebar({ panel }: { panel: ReturnType<typeof useChatPanel> }) {
   const {
+    invoiceId,
     NEXT_LEVEL_NAMES,
     STATUS_LABELS,
     editingDetails,
@@ -254,10 +257,10 @@ export function ChatSidebar({ panel }: { panel: ReturnType<typeof useChatPanel> 
                   </div>
                 </div>
                 {settled ? (
-                  <p className="flex items-center gap-2 rounded-xl bg-green-bg px-3 py-2.5 text-xs font-semibold text-green">
-                    <Check className="w-3.5 h-3.5 shrink-0" />
-                    Settled. The agent has stopped work on this invoice.
-                  </p>
+                  <SettledNotice
+                    invoiceId={invoiceId}
+                    canUndo={agentState.amount_paid < agentState.invoice_amount}
+                  />
                 ) : (
                 <>
                 {agentState.escalation_level < 3 && (
@@ -288,6 +291,8 @@ export function ChatSidebar({ panel }: { panel: ReturnType<typeof useChatPanel> 
             )}
           </div>
         </div>
+
+        {invoiceId && <DecidedPaymentProofs invoiceId={invoiceId} />}
 
         {/* Communication Log */}
         <div className="bg-white border border-gray-200/80 rounded-xl overflow-hidden shadow-card animate-fade-up" style={{ animationDelay: '120ms' }}>

@@ -189,6 +189,18 @@ export const api = {
       method: 'POST',
     }),
 
+  reopen: (invoice_id: string) =>
+    request<{ invoice: import('./types').Invoice }>(`/api/invoices/${invoice_id}/reopen`, { method: 'POST' }),
+
+  getPaymentProofs: async (invoice_id: string) =>
+    (await request<{ proofs: import('./types').PaymentProof[] }>(`/api/invoices/${invoice_id}/payment-proofs`)).proofs,
+
+  getPaymentProofFile: (invoice_id: string, proof_id: string, index: number) =>
+    request<{ url: string }>(`/api/invoices/${invoice_id}/payment-proofs/${proof_id}/files/${index}`),
+
+  decidePaymentProof: (invoice_id: string, proof_id: string, decision: 'settle' | 'record-payment' | 'dismiss') =>
+    request<unknown>(`/api/invoices/${invoice_id}/payment-proofs/${proof_id}/${decision}`, { method: 'POST' }),
+
   escalate: (invoice_id: string) =>
     request<import('./types').ChatResponse>(`/api/invoices/${invoice_id}/escalate?include_history=false`, {
       method: 'POST',

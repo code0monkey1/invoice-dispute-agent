@@ -313,3 +313,29 @@ LANGUAGE sql STABLE SET search_path = public, pg_temp AS $$
 $$;
 REVOKE ALL ON FUNCTION invoice_communication_overviews(TEXT[]) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION invoice_communication_overviews(TEXT[]) TO service_role;
+
+-- ---------------------------------------------------------------------------
+-- Payment details a client sent (src/usecases/payment_proofs.py): what the email
+-- or its PDFs say, how that compares with the invoice, and what the owner decided.
+-- The PDFs are in the private invoice-files bucket under proofs/<user id>/.
+-- ---------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS payment_proofs (
+    id             TEXT PRIMARY KEY,
+    invoice_id     TEXT NOT NULL REFERENCES invoices(id) ON DELETE CASCADE,
+    user_id        TEXT NOT NULL,
+    email_id       TEXT UNIQUE,            -- Resend's id, so a webhook delivered twice counts once
+    email_subject  TEXT,
+    email_text     TEXT,
+    verdict        TEXT NOT NULL,          -- matches | partial | unclear | mismatch | unreadable
+    status         TEXT NOT NULL DEFAULT 'waiting',  -- waiting | accepted | recorded | dismissed | undone
+    claim          JSONB NOT NULL DEFAULT '{}'::jsonb,
+    checks         JSONB NOT NULL DEFAULT '[]'::jsonb,
+    reference_key  TEXT,                   -- transaction reference, normalized to spot reuse
+    files          JSONB NOT NULL DEFAULT '[]'::jsonb,
+    created_at     TEXT,
+    decided_at     TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_payment_proofs_invoice ON payment_proofs(invoice_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_payment_proofs_user ON payment_proofs(user_id, created_at DESC);
+ALTER TABLE payment_proofs ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON payment_proofs FROM anon, authenticated;

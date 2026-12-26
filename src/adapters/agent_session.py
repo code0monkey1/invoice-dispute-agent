@@ -4,6 +4,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
+from langchain_core.messages import AIMessage, ToolMessage
+
 
 @dataclass(frozen=True)
 class PendingInterrupt:
@@ -80,6 +82,23 @@ class LangGraphAgentSession:
 
     def pending(self, invoice_id: str) -> PendingInterrupt | None:
         return self.pending_from_snapshot(self.get_state(invoice_id))
+
+    def add_without_running(self, invoice_id: str, messages: list, closing_note: str) -> None:
+        """Add *messages* to the conversation without a model call.
+
+        An action still waiting for approval is closed with *closing_note* and never runs.
+        """
+        history = (getattr(self.get_state(invoice_id), "values", None) or {}).get("messages") or []
+        answered = {m.tool_call_id for m in history if isinstance(m, ToolMessage)}
+        last = next((m for m in reversed(history) if isinstance(m, AIMessage)), None)
+        closed = [ToolMessage(content=closing_note, name=call["name"], tool_call_id=call["id"], status="error")
+                  for call in (last.tool_calls if last else []) if call.get("id") not in answered]
+        # New input, stopped before the first step. A state write would only empty the approval
+        # card: its step would still wait, and a late "approve" could run the action.
+        self._agent_provider().invoke(
+            {"messages": [*closed, *messages]}, config=self.thread_config(invoice_id), interrupt_before="*")
+        # Then end the turn, or a late "approve" would start the agent on these messages.
+        self._agent_provider().update_state(self.thread_config(invoice_id), None, as_node="__end__")
 
     def read_before_sync(
         self,

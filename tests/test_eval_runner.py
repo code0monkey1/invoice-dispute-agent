@@ -237,7 +237,7 @@ def test_required_ci_eval_gates_fail_closed(classification, relevant, evaluation
     for gate in ['golden-set','summary-golden-set']:
         job=workflow['jobs'][gate]
         assert job['if'] == 'always()'
-        run=job['steps'][0]['run']
-        result=subprocess.run(['bash','-e'],input=run,text=True,capture_output=True,
-            env=dict(os.environ,CLASSIFICATION=classification,RELEVANT=relevant,EVALUATION=evaluation))
-        assert result.returncode == expected, result.stdout
+        for step in job['steps']:
+            result=subprocess.run(['bash','-e'],input=step['run'],text=True,capture_output=True,
+                env=dict(os.environ,CLASSIFICATION=classification,RELEVANT=relevant,EVALUATION=evaluation))
+            assert result.returncode == expected, result.stdout

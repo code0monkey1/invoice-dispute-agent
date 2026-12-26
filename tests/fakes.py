@@ -31,6 +31,7 @@ class FakeDB:
         self.agent_runs: list[dict] = []
         self.trace_steps: list[dict] = []
         self.summaries: dict[str, dict] = {}
+        self.payment_proofs: list[dict] = []
         self.down_tables: set[str] = set()  # tables that answer like a Supabase outage
 
     def handle(self, method, path_segments, query=None, payload=None, prefer=None):
@@ -56,6 +57,8 @@ class FakeDB:
             return self._rows(self.agent_runs, method, params, payload, order_key="started_at")
         if table == "agent_trace_steps":
             return self._rows(self.trace_steps, method, params, payload, order_key="seq")
+        if table == "payment_proofs":
+            return self._rows(self.payment_proofs, method, params, payload, order_key="created_at")
         if table == "users":
             return self._users(method, params, payload)
         if table == "invoices":
@@ -265,3 +268,23 @@ class Overrides:
     def __getattr__(self, name):
         members = self.__dict__.get("_members", {})
         return members[name] if name in members else getattr(self.__dict__["_base"], name)
+
+
+def pdf(lines):
+    """A one-page PDF with real, extractable text."""
+    text = " T* ".join(f"({line}) Tj" for line in lines)
+    stream = f"BT /F1 12 Tf 14 TL 72 700 Td {text} ET".encode()
+    objects = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>",
+        b"<< /Length %d >>\nstream\n%s\nendstream" % (len(stream), stream),
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+    ]
+    out, offsets = b"%PDF-1.4\n", []
+    for number, body in enumerate(objects, 1):
+        offsets.append(len(out))
+        out += b"%d 0 obj\n%s\nendobj\n" % (number, body)
+    xref = len(out)
+    out += b"xref\n0 6\n0000000000 65535 f \n" + b"".join(b"%010d 00000 n \n" % o for o in offsets)
+    return out + b"trailer << /Size 6 /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF" % xref

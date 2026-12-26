@@ -432,6 +432,67 @@ def mark_invoice_settled(invoice_id: str) -> bool:
     return bool(rows)
 
 
+def mark_invoice_reopened(invoice_id: str, status: str) -> bool:
+    """Take an invoice out of paid. Returns True only for the call that changed it."""
+    rows = _supabase_rest_request(
+        "PATCH",
+        "invoices",
+        query=[("id", f"eq.{invoice_id}"), ("status", "eq.paid")],
+        payload={"status": status, "updated_at": _now()},
+        prefer="return=representation",
+    )
+    return bool(rows)
+
+
+# ---------------------------------------------------------------------------
+# Payment proofs (src/usecases/payment_proofs.py)
+# ---------------------------------------------------------------------------
+
+def add_payment_proof(**fields) -> dict:
+    row = {**fields, "created_at": _now(), "decided_at": None}
+    rows = _supabase_rest_request("POST", "payment_proofs", payload=row, prefer="return=representation")
+    return rows[0]
+
+
+def get_payment_proof(proof_id: str) -> Optional[dict]:
+    rows = _supabase_rest_request("GET", "payment_proofs", query=[("select", "*"), ("id", f"eq.{proof_id}")]) or []
+    return rows[0] if rows else None
+
+
+def list_payment_proofs(invoice_id: str) -> list[dict]:
+    """An invoice's proofs, newest first."""
+    return _supabase_rest_request("GET", "payment_proofs", query=[
+        ("select", "*"), ("invoice_id", f"eq.{invoice_id}"), ("order", "created_at.desc")]) or []
+
+
+def list_user_payment_proofs(user_id: str) -> list[dict]:
+    """What is needed to spot a receipt used twice across one owner's invoices."""
+    return _supabase_rest_request("GET", "payment_proofs", query=[
+        ("select", "id,invoice_id,email_id,status,verdict,reference_key,files"),
+        ("user_id", f"eq.{user_id}"), ("order", "created_at.desc"), ("limit", "1000")]) or []
+
+
+def invoices_with_waiting_proof(invoice_ids: list[str]) -> set[str]:
+    found: set[str] = set()
+    for start in range(0, len(invoice_ids), 50):
+        chunk = ",".join(f'"{invoice_id}"' for invoice_id in invoice_ids[start:start + 50])
+        rows = _supabase_rest_request("GET", "payment_proofs", query=[
+            ("select", "invoice_id"), ("invoice_id", f"in.({chunk})"), ("status", "eq.waiting")]) or []
+        found.update(row["invoice_id"] for row in rows)
+    return found
+
+
+def decide_payment_proof(proof_id: str, from_status: str, to_status: str) -> bool:
+    """Move a proof between statuses. True only for the call that changed it."""
+    rows = _supabase_rest_request(
+        "PATCH", "payment_proofs",
+        query=[("id", f"eq.{proof_id}"), ("status", f"eq.{from_status}")],
+        payload={"status": to_status, "decided_at": None if to_status == "waiting" else _now()},
+        prefer="return=representation",
+    )
+    return bool(rows)
+
+
 def upload_invoice_file(
     bucket: str,
     path: str,
@@ -460,6 +521,24 @@ def upload_invoice_file(
         details = exc.read().decode("utf-8", errors="replace")
         raise RuntimeError(f"Supabase Storage upload failed: {exc.code} {details}") from exc
     return path
+
+
+def sign_invoice_file(bucket: str, path: str, expires_in: int) -> str:
+    """A link to a private file that stops working after *expires_in* seconds."""
+    key = os.environ.get("SUPABASE_KEY")
+    base_url = os.environ.get("SUPABASE_URL")
+    if not base_url or not key:
+        raise RuntimeError("SUPABASE_URL and SUPABASE_KEY must be set in environment")
+
+    storage = f"{base_url.rstrip('/')}/storage/v1"
+    encoded_path = "/".join(urllib.parse.quote(part, safe="") for part in path.split("/"))
+    request = urllib.request.Request(
+        f"{storage}/object/sign/{bucket}/{encoded_path}",
+        data=json.dumps({"expiresIn": expires_in}).encode(),
+        headers={"apikey": key, "Authorization": f"Bearer {key}", "Content-Type": "application/json"},
+        method="POST",
+    )
+    return storage + json.loads(_send(request))["signedURL"]
 
 
 def download_invoice_file(bucket: str, path: str) -> bytes:
