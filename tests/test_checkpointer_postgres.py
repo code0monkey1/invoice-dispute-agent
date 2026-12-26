@@ -163,3 +163,26 @@ def test_setup_locks_the_tables_away_from_the_public_api(server):
                     assert not conn.execute("SELECT has_table_privilege(%s, %s, 'SELECT') AS ok",
                                             (role, f"public.{t}")).fetchone()["ok"]
     pool.close()
+
+
+@pytest.mark.asyncio
+async def test_a_missed_promise_follow_up_survives_a_restart_and_sends_once(server, client, fake_db, sent):
+    from datetime import timedelta
+    from src.domain.dates import utc_today
+    from tests.test_missed_promises import promised_invoice, run_check, waiting
+
+    today = utc_today()
+    headers, invoice = await promised_invoice(client, fake_db, promised=today - timedelta(days=1))
+    server.restart()  # the daily job runs in its own process
+    assert run_check(today)["prepared"] == 1
+    server.restart()  # and the owner's approval reaches another one
+    assert "prepared" not in run_check(today)
+    assert waiting(invoice).action["name"] == "draft_missed_promise_followup"
+    assert sent == []
+
+    server.model = ScriptedModel(replies=[AIMessage(content="Sent.")])
+    server.restart()
+    r = await client.post(f"/api/invoices/{invoice['id']}/resume", headers=headers, json={"decision": "approve"})
+    assert r.status_code == 200, r.text
+    assert len(sent) == 1
+    assert "prepared" not in run_check(today)
