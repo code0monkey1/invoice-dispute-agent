@@ -123,6 +123,9 @@ export default function Dashboard() {
 
   const firstName = user?.name?.trim().split(/\s+/)[0]
 
+  // The server couldn't read saved chats, so "nothing is waiting" would be a guess.
+  const approvalsUnknown = invoices.some(invoice => invoice.awaiting_approval === null)
+
   const openForm = () => {
     setCreateError(null)
     setFormOpen(true)
@@ -218,7 +221,11 @@ export default function Dashboard() {
               <button onClick={() => void refetch()} className={`${secondaryButton} shrink-0`}>Try again</button>
             </div>
           )}
-          <ApprovalQueue invoices={invoices} />
+          {approvalsUnknown ? (
+            <p role="status" className="rounded-xl bg-amber-bg px-5 py-3.5 text-[16px] leading-[1.5] text-amber">
+              We can't check for emails waiting for your approval right now. Nothing has been lost, and they'll reappear here shortly.
+            </p>
+          ) : <ApprovalQueue invoices={invoices} />}
           <StatsCards invoices={invoices} />
           <InvoiceTable invoices={invoices} onSettle={settleInvoice} />
         </>

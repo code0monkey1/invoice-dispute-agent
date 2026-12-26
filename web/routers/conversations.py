@@ -7,6 +7,7 @@ Handler names and docstrings are part of the published schema
 from fastapi import APIRouter, Body, Depends, Request, Response
 
 from src.usecases.conversations import ConversationUseCases
+from web.app import CHAT_UNAVAILABLE_NOTICE
 from web.identity import Caller
 from web.schemas import SummaryRefreshRequest
 
@@ -30,7 +31,8 @@ def create_conversations_router(
         interrupt = approval_card(view.pending, invoice, caller.user()) if view.pending is not None else None
         return {"state": view.state, "interrupt": interrupt,
                 "has_history": view.has_history, "has_outbound": view.has_outbound,
-                "communication_log": view.communication_log}
+                "communication_log": view.communication_log,
+                "chat_notice": None if view.chat_available else CHAT_UNAVAILABLE_NOTICE}
 
     @router.get("/api/invoices/{invoice_id}/summary")
     def get_conversation_summary(invoice_id: str, request: Request, caller: Caller = Depends(caller_dependency)):

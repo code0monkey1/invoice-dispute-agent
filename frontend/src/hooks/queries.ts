@@ -19,6 +19,8 @@ export const invoicesQuery = () =>
   queryOptions({ queryKey: qk.invoices, queryFn: () => api.getInvoices() })
 
 export const HISTORY_POLL_MS = 30_000
+// While the chat is unavailable, check more often so it comes back soon after an outage.
+export const OUTAGE_POLL_MS = 10_000
 
 // An older in-flight GET or a temporarily unavailable summary store must not
 // replace a successful saved generation already present on this device.

@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from src.domain.invoice import invoice_state
-from src.ports import AgentSession, CommunicationLog, ConversationSummaries
+from src.ports import AgentSession, CommunicationLog, ConversationStoreUnavailable, ConversationSummaries
 
 logger = logging.getLogger("invoicechaser")
 
@@ -32,6 +32,7 @@ class Overview:
     has_history: bool
     has_outbound: bool
     communication_log: list[dict]  # recent emails, headers only
+    chat_available: bool = True    # False: the chat and any waiting approval can't be read right now
 
 
 def _settled(invoice: dict) -> bool:
@@ -48,6 +49,8 @@ class ConversationUseCases:
         persisted = invoice_state(invoice)
         try:
             read = self._sessions.read_before_sync(invoice["id"], persisted, preserve_pending=True)
+        except ConversationStoreUnavailable:
+            raise  # an empty history would look like a lost conversation
         except Exception:
             return History(persisted, None, None)
         if read.sync_error is not None:
@@ -59,17 +62,26 @@ class ConversationUseCases:
         return History(persisted, snapshot.values, pending)
 
     def overview(self, invoice: dict) -> Overview:
-        """Invoice and approval metadata for summary-first pages; no message bodies."""
-        snapshot = self._sessions.get_state(invoice["id"])
+        """Invoice and approval metadata for summary-first pages; no message bodies.
+
+        The invoice, its summary and the email log are saved apart from the
+        chat, so they still show when the chat can't be read.
+        """
+        chat_available = True
+        try:
+            snapshot = self._sessions.get_state(invoice["id"])
+        except ConversationStoreUnavailable:
+            snapshot, chat_available = None, False
         values = getattr(snapshot, "values", None) or {}
         pending = self._sessions.pending_from_snapshot(snapshot)
         log = self._communications.get_communication_log(invoice["id"])
         return Overview(
             state={**invoice_state(invoice), "communication_history": []},
             pending=None if _settled(invoice) else pending,
-            has_history=bool(values.get("messages")) or bool(log["entries"]),
+            has_history=not chat_available or bool(values.get("messages")) or bool(log["entries"]),
             has_outbound=log["has_outbound"],
             communication_log=log["entries"],
+            chat_available=chat_available,
         )
 
     def communications(self, invoice_id: str) -> list[dict]:

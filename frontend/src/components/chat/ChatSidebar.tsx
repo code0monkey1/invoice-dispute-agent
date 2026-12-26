@@ -31,6 +31,7 @@ export function ChatSidebar({ panel }: { panel: ReturnType<typeof useChatPanel> 
     senderBusiness,
     setSenderBusiness,
     savingSender,
+    chatPaused,
     interrupt,
     agentState,
     communicationLog,
@@ -263,7 +264,7 @@ export function ChatSidebar({ panel }: { panel: ReturnType<typeof useChatPanel> 
                 {agentState.escalation_level < 3 && (
                   <button
                     onClick={handleEscalate}
-                    disabled={loading || !!interrupt}
+                    disabled={loading || !!interrupt || chatPaused}
                     className="w-full inline-flex items-center justify-center gap-2 btn-coral text-xs font-bold rounded-xl py-2.5 shadow-card"
                   >
                     <ChevronUp className="w-3.5 h-3.5" />
