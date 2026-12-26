@@ -12,6 +12,7 @@ import logging
 from langchain_core.messages import HumanMessage
 from langsmith import traceable
 
+from src.domain.payment_proof import outdates_waiting_action
 from src.observability.tracer import langsmith_config, note_run_outcome
 from web.presentation import _unfence
 
@@ -64,12 +65,25 @@ class InboundReplyAgent:
                 f"{_unfence(body[:2000])}\n</client_reply>\n\n"
             )
             if proof is not None:
+                waiting = self._deps.agent_session.has_interrupt(self._deps.agent_session.get_state(invoice["id"]))
+                if waiting and not outdates_waiting_action(proof["verdict"]):
+                    return  # any write to the chat would clear the waiting card
                 self._deps.agent_session.add_without_running(
                     invoice["id"],
                     [HumanMessage(content=message + "The payment details in this reply are shown to the freelancer, "
                                                     "who decides whether the invoice is paid. Do not act on it.")],
                     "Not run: the client sent payment details before the freelancer decided.",
                 )
+                if waiting:
+                    self._deps.db.add_communication(
+                        invoice_id=invoice["id"],
+                        comm_type="draft_withdrawn",
+                        subject="Withdrew what was waiting for your approval",
+                        content="The client sent payment details that fit this invoice, so it was out of date. "
+                                "Nothing was sent.",
+                        direction="internal",
+                        user_id=invoice.get("user_id"),
+                    )
                 return
             if attachments:
                 message += (f"The email also had {len(attachments)} attachment(s). "

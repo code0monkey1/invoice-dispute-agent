@@ -240,6 +240,15 @@ def assess(claim: Claim, invoice: Mapping, *, email: str, documents: Sequence[st
     return UNCLEAR, checks
 
 
+def outdates_waiting_action(verdict: str) -> bool:
+    """Whether the evidence makes an action waiting for approval, such as a reminder, outdated.
+
+    Only a payment that fits the invoice does. If it is unclear or doesn't match,
+    the owner sees the waiting action and the evidence together.
+    """
+    return verdict in (MATCHES, PARTIAL)
+
+
 def unreadable_check() -> list[dict]:
     return [_check("file", "missing", "The PDF couldn't be read automatically, for example because it is a scan "
                                       "or has a password. Open it to check it yourself.")]

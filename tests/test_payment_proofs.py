@@ -323,6 +323,7 @@ async def test_a_waiting_reminder_is_closed_and_the_chat_still_works(client, fak
 
     history = (await client.get(f"/api/invoices/{invoice['id']}/history", headers=headers)).json()
     assert history["interrupt"] is None
+    assert "draft_withdrawn" in [c["type"] for c in fake_db.communications]  # and the owner is told
     model.replies = [tool_call("escalate_dispute")]  # what a run started by a late tap could do
     await client.post(f"/api/invoices/{invoice['id']}/resume", headers=headers, json={"decision": "approve"})
     assert sent == [] and len(model.replies) == 1  # nothing sent, and the agent didn't run
@@ -331,6 +332,28 @@ async def test_a_waiting_reminder_is_closed_and_the_chat_still_works(client, fak
     assert r.status_code == 200 and r.json()["messages"][-1]["content"] == "Okay."
     [proof] = await proofs(client, invoice, headers)
     assert proof["status"] == "waiting"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("answer", [{"amount": None}, {"currency": "INR"}])
+async def test_unclear_or_mismatched_details_keep_the_waiting_reminder(
+        client, fake_db, api, monkeypatch, sent, answer):  # noqa: F811
+    from src.agent import build_agent
+    model = ScriptedModel(replies=[tool_call("draft_polite_reminder")])
+    monkeypatch.setattr(api.deps, "agent", build_agent(model, MemorySaver()))
+    headers = signed_in(fake_db)
+    invoice = await create_invoice(client, headers)
+    chat = {"thread_id": f"invoice-{invoice['id']}", "message": "Draft a reminder"}
+    before = (await client.post("/api/chat", headers=headers, json=chat)).json()["interrupt"]
+
+    box = Inbox(client, api, monkeypatch)
+    box.answer = claim(**answer)
+    await box.reply(invoice, "Paid, ref TXN-88213", files=[pdf(RECEIPT)])
+
+    history = (await client.get(f"/api/invoices/{invoice['id']}/history", headers=headers)).json()
+    assert history["interrupt"]["tool"] == before["tool"] == "draft_polite_reminder"
+    assert [p["status"] for p in await proofs(client, invoice, headers)] == ["waiting"]
+    assert "draft_withdrawn" not in [c["type"] for c in fake_db.communications]
 
 
 @pytest.mark.parametrize("url", ["http://cdn.resend.app/x", "https://evil.example/x", "https://notresend.app/x",
