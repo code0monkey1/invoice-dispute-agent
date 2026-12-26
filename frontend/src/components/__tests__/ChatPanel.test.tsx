@@ -485,3 +485,13 @@ describe('summary first with optional conversation history', () => {
     expect(mocks.sendMessage).not.toHaveBeenCalled();
   });
 });
+
+describe('ChatPanel approvals', () => {
+  it.each(['escalate_dispute', 'some_future_tool'])('shows a card for %s and never approves it by itself', async (tool) => {
+    mocks.hookState.interrupt = { tool, args: {}, description: 'Please review' };
+    renderChat();
+
+    expect(await screen.findByRole('button', { name: /Confirm|Approve/ })).toBeVisible();
+    expect(mocks.approve).not.toHaveBeenCalled();
+  });
+});

@@ -10,7 +10,6 @@ import { SettleConfirmation } from './SettleConfirmation'
 
 export function ChatConversation({ panel }: { panel: ReturnType<typeof useChatPanel> }) {
   const {
-    APPROVAL_TOOLS,
     SUMMARY_PROMPT,
     invoiceId,
     input,
@@ -95,7 +94,7 @@ export function ChatConversation({ panel }: { panel: ReturnType<typeof useChatPa
             >
               <Icon className="w-3.5 h-3.5" aria-hidden />
               {label}
-              {id === 'chat' && view !== 'chat' && interrupt && APPROVAL_TOOLS.includes(interrupt.tool) && (
+              {id === 'chat' && view !== 'chat' && interrupt && (
                 <span className="rounded-full bg-amber-100 text-amber-700 px-1.5 text-xs">1 waiting</span>
               )}
             </button>
@@ -190,7 +189,7 @@ export function ChatConversation({ panel }: { panel: ReturnType<typeof useChatPa
             </section>
           )}
           </div>
-          {interrupt && APPROVAL_TOOLS.includes(interrupt.tool) && (
+          {interrupt && (
             <DraftApproval
               interrupt={interrupt}
               onApprove={approve}
@@ -285,13 +284,13 @@ export function ChatConversation({ panel }: { panel: ReturnType<typeof useChatPa
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={handleKeyDown}
-              placeholder={interrupt && APPROVAL_TOOLS.includes(interrupt.tool) ? 'Approve or reject the draft above...' : chatFocused ? 'Ask about this invoice or your other invoices...' : 'Type your message...'}
-              disabled={loading || !!(interrupt && APPROVAL_TOOLS.includes(interrupt.tool))}
+              placeholder={interrupt ? 'Approve or reject the draft above...' : chatFocused ? 'Ask about this invoice or your other invoices...' : 'Type your message...'}
+              disabled={loading || !!interrupt}
               className="flex-1 bg-gray-50 border border-gray-200 rounded-xl px-4 py-2.5 text-sm text-ink placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-coral/30 focus:border-coral/50 disabled:opacity-50 transition-colors"
             />
             <button
               onClick={handleSend}
-              disabled={loading || !input.trim() || !!(interrupt && APPROVAL_TOOLS.includes(interrupt.tool))}
+              disabled={loading || !input.trim() || !!interrupt}
               className="btn-coral rounded-xl px-4 py-2.5 shadow-card"
             >
               <Send className="w-4 h-4" />

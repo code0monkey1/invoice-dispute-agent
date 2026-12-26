@@ -18,5 +18,10 @@
     "mode": "browser-video",
     "target": "e2e/settled-invoice.e2e.ts",
     "description": "A freelancer marked an invoice as settled. It then showed no balance on the invoice page and the dashboard, and the communication log listed settling as an internal note instead of a sent email."
+  },
+  "escalation-approval": {
+    "mode": "browser-video",
+    "target": "e2e/escalation-approval.e2e.ts",
+    "description": "A freelancer asked the agent to escalate an invoice. The invoice stayed at Friendly until they confirmed the card, then moved to Formal."
   }
 }

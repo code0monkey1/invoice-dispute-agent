@@ -154,6 +154,11 @@ class EvalHarness:
                 self.db.invoices[invoice_id], case.invoice["client_email"],
                 case.turn.get("subject", "Re: Invoice"), case.turn["client_reply"],
             )
+            # The app logs a failed reply analysis and carries on. Here that would
+            # grade a rate limit as "the agent chose no tool", so report it.
+            failed = next((r for r in self.db.agent_runs if r["kind"] == "inbound_reply" and r["status"] == "error"), None)
+            if failed:
+                raise RuntimeError(f"client reply failed: {failed['error']}")
             r = await client.get(f"/api/invoices/{invoice_id}/history", headers=headers)
             body = r.json()
 

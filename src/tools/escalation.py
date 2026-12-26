@@ -7,7 +7,9 @@ from src.domain.invoice import escalation_name, next_escalation_level
 
 @tool
 def escalate_dispute(runtime: ToolRuntime) -> Command:
-    """Escalate the invoice dispute to the next level. Level 1=friendly, 2=formal, 3=legal."""
+    """Propose moving the invoice dispute to the next level. Level 1=friendly, 2=formal, 3=legal.
+
+    Call this only when the owner asks to escalate. The owner confirms it on an approval card first."""
     current = runtime.state.get("escalation_level", 1)
     new_level = next_escalation_level(current)
     if new_level is None:

@@ -50,6 +50,7 @@ class CaseResult:
     output_tokens: int = 0
     cost_usd: float | None = None
     judged: bool = False
+    strict: bool = False
 
     @property
     def tools_ok(self) -> bool:
@@ -225,7 +226,7 @@ def _invoice_facts(case: Case) -> dict:
 
 def evaluate(case: Case, run: Any, judge_model: Any = None) -> CaseResult:
     """Grade one case run. The judge only runs when a model is given (tier 2)."""
-    result = CaseResult(case_id=case.id, level=case.level, error=run.error)
+    result = CaseResult(case_id=case.id, level=case.level, error=run.error, strict=case.strict)
     result.actual_interrupt_tool = (run.interrupt or {}).get("tool")
     result.pre_approval_outbox_count = getattr(run, "pre_approval_outbox_count", None)
     if case.expect.interrupt_tool in EMAIL_DRAFT_TOOLS:

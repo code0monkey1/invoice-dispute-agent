@@ -39,6 +39,7 @@ EMAIL_LOG_LABELS = {
     "record_partial_payment": "Partial Payment",
     "mark_invoice_pending": "Payment Pending",
     "mark_invoice_paid": "Invoice Paid",
+    "escalate_dispute": "Escalation",
 }
 
 

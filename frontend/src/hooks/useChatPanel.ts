@@ -5,8 +5,6 @@ import { api } from '../api'
 import { useChat } from './useChat'
 import { qk, senderQuery } from './queries'
 
-const DRAFT_TOOLS = ['draft_invoice_delivery_email', 'draft_polite_reminder', 'draft_formal_demand_letter', 'draft_final_notice']
-const APPROVAL_TOOLS = [...DRAFT_TOOLS, 'mark_invoice_pending', 'mark_invoice_paid', 'record_partial_payment']
 const INVOICE_DELIVERY_PROMPT = 'Please draft the first invoice delivery email for this invoice. The email should tell the client the invoice is attached, reference the invoice number and amount due, and ask them to review and pay it.'
 // Asks only for what the agent can see: invoice figures, a count of emails sent, and this chat.
 const SUMMARY_PROMPT = "Give me a summary of this invoice: client, amount and balance due, status, days overdue, escalation level, how many emails have been sent, what has happened so far in this chat, and what you'd suggest doing next."
@@ -88,13 +86,6 @@ export function useChatPanel() {
     !hasSavedConversation
   )
 
-  // Auto-approve non-draft interrupts silently (e.g. mark_invoice_pending)
-  useEffect(() => {
-    if (interrupt && !APPROVAL_TOOLS.includes(interrupt.tool) && !loading) {
-      approve()
-    }
-  }, [approve, interrupt, loading])
-
   const handleSend = () => {
     if (!input.trim() || loading) return
     sendMessage(input.trim())
@@ -115,7 +106,7 @@ export function useChatPanel() {
   // Which control opened the settle confirmation; one confirmation serves both.
   const [confirmingSettle, setConfirmingSettle] = useState<'sidebar' | 'bar' | null>(null)
   const settled = agentState?.status === 'paid'
-  const draftWaiting = !!(interrupt && APPROVAL_TOOLS.includes(interrupt.tool))
+  const draftWaiting = Boolean(interrupt)
   const showQuickActions = Boolean(agentState && !showFirstOpenActions && !settled)
   const quickActionsBusy = loading || draftWaiting
   const atHighestLevel = (agentState?.escalation_level ?? 0) >= 3
@@ -177,7 +168,6 @@ export function useChatPanel() {
     }
   }
   return {
-    APPROVAL_TOOLS,
     SUMMARY_PROMPT,
     invoiceId,
     input,

@@ -205,11 +205,13 @@ class ApprovalFlow:
         context = self._contexts.for_invoice(invoice_id, user)
         pending_action = None
         pending_state: dict = {}
+        hidden_actions = 0
         try:
             read = self._deps.agent_session.read_before_sync(invoice_id, invoice_state(invoice))
             if read.pending is not None:
                 pending_action = read.pending.action
                 pending_state = read.pending.state
+                hidden_actions = read.pending.hidden_actions
             if read.sync_error is not None:
                 logger.error("Failed to sync agent state for invoice %s: %s", invoice_id, read.sync_error)
         except Exception:
@@ -232,11 +234,13 @@ class ApprovalFlow:
                 pending_action,
                 pending_state,
                 run,
+                hidden_actions,
             )
             return trim_action_response(result, before, include_history)
 
     @traceable(name="human_decision", process_inputs=resume_trace_inputs)
-    def resume_run(self, invoice_id, req, user, context, config, pending_action, pending_state, run):
+    def resume_run(self, invoice_id, req, user, context, config, pending_action, pending_state, run,
+                   hidden_actions: int = 0):
         email_result = None
         email_status = None
         approved_tool_name = None
@@ -284,13 +288,30 @@ class ApprovalFlow:
         else:
             decisions = [{"type": "reject", "message": req.message or "Please revise."}]
 
+        # The owner saw and decided only the first action; never approve one they didn't see.
+        decisions += [
+            {"type": "reject", "message": "Not run: the owner hasn't seen this action. Propose it again on its own."}
+        ] * hidden_actions
+
         email_went_out = email_status in EMAIL_SENT_STATUSES
         if req.decision == "approve" and approved_tool_name in EMAIL_DRAFT_TOOLS:
             context.suppress_email_drafts = True
+        resume: dict = {"resume": {"decisions": decisions}}
+        if req.decision == "approve" and approved_tool_name:
+            # Saved with the resume, not after it: a later state write would
+            # wipe the next approval card if the run stops at one.
+            resume["update"] = {"communication_history": [
+                *(pending_state.get("communication_history") or []),
+                {
+                    "type": EMAIL_LOG_LABELS.get(approved_tool_name, approved_tool_name),
+                    "content": approved_subject or "Email approved",
+                    "timestamp": datetime.now(timezone.utc).isoformat(),
+                },
+            ]}
         try:
             response = self._deps.agent_session.invoke(
                 invoice_id,
-                Command(resume={"decisions": decisions}),
+                Command(**resume),
                 context=context,
                 config=langsmith_config(config, run, decision=req.decision),
             )
@@ -318,7 +339,7 @@ class ApprovalFlow:
             raise HTTPException(status_code=503, detail=AI_UNAVAILABLE_DETAIL)
 
         try:
-            self._record_outcome(invoice_id, req.decision, approved_tool_name, approved_subject, response)
+            self._record_outcome(invoice_id, req.decision, approved_tool_name, response)
         except Exception:
             if not email_went_out:
                 raise
@@ -332,25 +353,18 @@ class ApprovalFlow:
         }
         return with_email_status(result, approved_tool_name, email_status, email_result)
 
-    def _record_outcome(self, invoice_id, decision, approved_tool_name, approved_subject, response) -> None:
+    def _record_outcome(self, invoice_id, decision, approved_tool_name, response) -> None:
+        if decision == "approve" and approved_tool_name == "escalate_dispute":
+            # First, so the saved invoice read below already has the approved level.
+            self._invoices.set_escalation_level(invoice_id, response.get("escalation_level"))
         if decision == "approve":
             persisted_state = self._approvals.apply_outcome(invoice_id, response, approved_tool_name)
             if persisted_state:
                 changes = {key: value for key, value in persisted_state.items() if response.get(key) != value}
                 if changes:
-                    self._deps.agent_session.update_state(invoice_id, changes)
+                    if not response.get("__interrupt__"):  # the write would wipe the waiting card
+                        self._deps.agent_session.update_state(invoice_id, changes)
                     response.update(changes)
-
-        if decision == "approve" and approved_tool_name:
-            entry = {
-                "type": EMAIL_LOG_LABELS.get(approved_tool_name, approved_tool_name),
-                "content": approved_subject or "Email approved",
-                "timestamp": datetime.now(timezone.utc).isoformat(),
-            }
-            history = response.get("communication_history", [])
-            history.append(entry)
-            self._deps.agent_session.update_state(invoice_id, {"communication_history": history})
-            response["communication_history"] = history
 
         self._invoices.set_escalation_level(invoice_id, response.get("escalation_level"))
 
