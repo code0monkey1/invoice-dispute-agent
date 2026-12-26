@@ -4,6 +4,7 @@ import logging
 from collections.abc import Callable
 from email.utils import parseaddr
 
+from src.domain.dates import written_on
 from src.ports import CommunicationLog, InvoiceStore
 
 logger = logging.getLogger("invoicechaser")
@@ -47,7 +48,7 @@ class InboundReplyUseCases:
             return None
         return token if (updated or {}).get("reply_token") == token else None
 
-    def process(self, event: dict, handle_verified: Callable[[dict, str, str, str], None]) -> str:
+    def process(self, event: dict, handle_verified: Callable[..., None]) -> str:
         if event.get("type") != "email.received":
             return "ignored"
         data = event.get("data") or {}
@@ -62,10 +63,11 @@ class InboundReplyUseCases:
             logger.info("Inbound email with no matching reply token; ignoring")
             return "ignored"
 
-        body = ""
+        body, received = "", {}
         if data.get("email_id"):
             try:
-                body = self._plain_text(self._fetch_email(data["email_id"]))
+                received = self._fetch_email(data["email_id"]) or {}
+                body = self._plain_text(received)
             except Exception:
                 logger.exception("Could not fetch received email %s", data.get("email_id"))
 
@@ -82,5 +84,8 @@ class InboundReplyUseCases:
             )
             return "stored_unverified"
 
-        handle_verified(invoice, data.get("from", ""), data.get("subject", ""), body)
+        headers = received.get("headers")
+        headers = {str(k).lower(): v for k, v in headers.items()} if isinstance(headers, dict) else {}
+        wrote = written_on(headers.get("date"), received.get("created_at") or data.get("created_at") or event.get("created_at"))
+        handle_verified(invoice, data.get("from", ""), data.get("subject", ""), body, wrote)
         return "stored"

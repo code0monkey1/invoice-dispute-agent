@@ -17,7 +17,7 @@ async function submitInvoice(page: Page, client: string, expectedStatus: number)
   await page.getByLabel('Client Name').fill(client)
   await page.getByLabel('Client Email').fill('billing@example.test')
   await page.getByLabel('Invoice total ($)').fill('1200')
-  await page.getByLabel('Days Overdue').fill('10')
+  await page.getByLabel('Due date').fill('2026-12-01')
   await page.getByLabel('Client location (for legal notices)').fill('California')
 
   const [response] = await Promise.all([

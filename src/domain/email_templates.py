@@ -10,6 +10,7 @@ default_payment_terms (src.state.FreelancerContext in the app).
 import re
 from typing import Protocol
 
+from src.domain.dates import long_date
 from src.domain.invoice import compute_balance
 
 DRAFT_TOOLS = (
@@ -17,6 +18,7 @@ DRAFT_TOOLS = (
     "draft_polite_reminder",
     "draft_formal_demand_letter",
     "draft_final_notice",
+    "draft_payment_date_confirmation",
 )
 
 _PLACEHOLDER = re.compile(r"\[([^\[\]\n]{1,40})\]")
@@ -114,7 +116,7 @@ def render_draft(tool_name: str, state: dict, sender: Sender, *, tool_result: bo
 
     Raises if the state can't be formatted (an amount that isn't a number).
     """
-    legacy_tool = tool_result and tool_name in DRAFT_TOOLS[1:]
+    legacy_tool = tool_result and tool_name in DRAFT_TOOLS[1:4]
     money_format = ".2f" if legacy_tool else ",.2f"
     client_name = state["client_name"] if legacy_tool else state.get("client_name", "Client")
     invoice_id = state["invoice_id"] if legacy_tool else state.get("invoice_id", "N/A")
@@ -130,6 +132,21 @@ def render_draft(tool_name: str, state: dict, sender: Sender, *, tool_result: bo
 
     if tool_name == "draft_invoice_delivery_email":
         return invoice_delivery_draft(state, sender)
+    if tool_name == "draft_payment_date_confirmation":
+        if not state.get("follow_up_date"):
+            return ""
+        return (
+            f"Subject: Payment date for Invoice #{invoice_id}\n\n"
+            f"Hi {client_name},\n\n"
+            f"Thank you for getting back to me about Invoice #{invoice_id}. "
+            f"I've noted that you'll pay the remaining balance of ${balance_due:,.2f} "
+            f"by {long_date(state['follow_up_date'])}.\n\n"
+            f"If anything changes before then, please let me know.\n\n"
+            f"Best regards,\n"
+            f"{sign_off(sender)}"
+        )
+    # An invoice can be chased before it is due; never tell the client it is late.
+    due_soon = f"which is due on {long_date(state['due_date'])}" if state.get("due_date") and days_overdue <= 0 else None
     if tool_name == "draft_polite_reminder":
         return (
             f"Subject: Friendly Reminder - Invoice #{invoice_id} Payment\n\n"
@@ -137,7 +154,7 @@ def render_draft(tool_name: str, state: dict, sender: Sender, *, tool_result: bo
             f"I hope this message finds you well. I wanted to kindly follow up on "
             f"Invoice #{invoice_id}. The original invoice total was ${invoice_amount:{money_format}}, "
             f"and the remaining balance is ${balance_due:{money_format}}, "
-            f"which was due {days_overdue} days ago.\n\n"
+            f"{due_soon or f'which was due {days_overdue} days ago'}.\n\n"
             f"I understand things can get busy, and I'd appreciate it if you could "
             f"let me know the status of this payment at your earliest convenience.\n\n"
             f"If you've already sent the payment, please disregard this message.\n\n"
@@ -151,7 +168,7 @@ def render_draft(tool_name: str, state: dict, sender: Sender, *, tool_result: bo
             f"This letter constitutes a formal demand for payment of Invoice "
             f"#{invoice_id}. The original invoice amount was ${invoice_amount:{money_format}}; "
             f"the remaining unpaid balance is ${balance_due:{money_format}}, "
-            f"which is now {days_overdue} days past due.\n\n"
+            f"{due_soon or f'which is now {days_overdue} days past due'}.\n\n"
             f"Per our agreed payment terms ({sender.default_payment_terms}), this invoice "
             f"was due for immediate payment.\n\n"
             f"Total amount now due: ${balance_due:{money_format}}\n\n"

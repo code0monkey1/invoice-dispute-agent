@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 
-from src.domain.invoice import parse_public_invoice_id
+from src.domain.invoice import days_overdue, parse_public_invoice_id
 
 logger = logging.getLogger(__name__)
 CHUNK_CHARS = 24_000
@@ -86,7 +86,8 @@ def collect(invoice_id: str, agent, store) -> Sources:
     ]
     return Sources(
         version=hashlib.sha256(transcript.encode()).hexdigest(), communications=transcript,
-        invoice={**{key: invoice.get(key) for key in FACT_FIELDS}, 'id': parse_public_invoice_id(invoice_id)}, pending_approval=pending,
+        invoice={**{key: invoice.get(key) for key in FACT_FIELDS}, 'id': parse_public_invoice_id(invoice_id),
+                 'days_overdue': days_overdue(invoice)}, pending_approval=pending,
         empty=not messages and not communications,
     )
 

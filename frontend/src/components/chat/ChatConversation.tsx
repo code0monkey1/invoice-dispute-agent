@@ -37,7 +37,7 @@ export function ChatConversation({ panel }: { panel: ReturnType<typeof useChatPa
     error,
     sendMessage,
     settle,
-    approve,
+    handleApprove,
     reject,
     displayInvoiceId,
     hasSavedConversation,
@@ -193,7 +193,7 @@ export function ChatConversation({ panel }: { panel: ReturnType<typeof useChatPa
           {interrupt && APPROVAL_TOOLS.includes(interrupt.tool) && (
             <DraftApproval
               interrupt={interrupt}
-              onApprove={approve}
+              onApprove={handleApprove}
               onReject={reject}
               loading={loading}
               recipient={agentState?.client_email}

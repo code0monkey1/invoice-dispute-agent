@@ -1,7 +1,8 @@
 """Request bodies the API accepts. Validation here is part of the API contract."""
+from datetime import date
 from typing import Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 
 class ChatRequest(BaseModel):
@@ -17,9 +18,17 @@ class InvoiceCreateRequest(BaseModel):
     client_name: str = Field(min_length=1, max_length=200)
     client_email: str = Field(min_length=1, max_length=254)
     invoice_amount: float = Field(gt=0, allow_inf_nan=False)
-    days_overdue: int = Field(ge=0)
+    # Send due_date. days_overdue alone is still accepted from older clients.
+    due_date: Optional[date] = None
+    days_overdue: Optional[int] = Field(default=None, ge=0)
     jurisdiction: str
     amount_paid: float = Field(default=0, ge=0, allow_inf_nan=False)
+
+    @model_validator(mode="after")
+    def _needs_a_due_date(self):
+        if self.due_date is None and self.days_overdue is None:
+            raise ValueError("due_date is required")
+        return self
 
 
 class InvoiceUploadMetadata(InvoiceCreateRequest):
@@ -30,6 +39,8 @@ class ResumeRequest(BaseModel):
     decision: str  # "approve", "reject", "edit"
     message: Optional[str] = None
     edited_action: Optional[dict] = None
+    # With "approve" on mark_invoice_pending: the date to save instead of the proposed one.
+    follow_up_date: Optional[date] = None
 
 
 class UpdateDetailsRequest(BaseModel):

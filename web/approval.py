@@ -216,13 +216,18 @@ class ApprovalFlow:
             logger.exception("Could not read the pending action for invoice %s", invoice_id)
             self._invoices.sync_session(invoice_id)
 
+        # From here on the card is the one the owner approved, with their date on it.
+        proposed_date = None
+        if req.decision == "approve" and req.follow_up_date and (pending_action or {}).get("name") == "mark_invoice_pending":
+            proposed_date = (pending_action.get("args") or {}).get("follow_up_date")
+            pending_action = {**pending_action, "args": {"follow_up_date": req.follow_up_date.isoformat()}}
+
         level = pending_state.get("escalation_level", invoice.get("escalation_level"))
         with self._runs.traced("resume", invoice_id, context, request, level=level) as run:
-            run.add(
-                "human_decision",
-                (pending_action or {}).get("name"),
-                describe_decision(req.decision, req.message, pending_action, pending_state, context),
-            )
+            decided = describe_decision(req.decision, req.message, pending_action, pending_state, context)
+            if proposed_date and proposed_date != req.follow_up_date.isoformat():
+                decided["follow_up_date"] = {"proposed": proposed_date, "approved": req.follow_up_date.isoformat()}
+            run.add("human_decision", (pending_action or {}).get("name"), decided)
             result = self.resume_run(
                 invoice_id,
                 req,
@@ -275,7 +280,9 @@ class ApprovalFlow:
                     },
                 )
 
-        if req.decision == "approve":
+        if req.decision == "approve" and approved_tool_name == "mark_invoice_pending" and req.follow_up_date:
+            decisions = [{"type": "edit", "edited_action": {"name": approved_tool_name, "args": pending_action["args"]}}]
+        elif req.decision == "approve":
             decisions = [{"type": "approve"}]
         elif req.decision == "reject":
             decisions = [{"type": "reject", "message": req.message or "Please revise."}]

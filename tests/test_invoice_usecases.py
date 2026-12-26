@@ -244,7 +244,8 @@ def test_syncing_a_missing_invoice_is_none():
 
 def test_present_invoice_adds_the_public_number_and_balance():
     assert present_invoice({"id": ID, "invoice_amount": "100", "amount_paid": None}) == {
-        "id": ID, "invoice_id": "INV-1", "invoice_amount": 100.0, "amount_paid": 0.0, "balance_due": 100.0}
+        "id": ID, "invoice_id": "INV-1", "invoice_amount": 100.0, "amount_paid": 0.0, "balance_due": 100.0,
+        "days_overdue": 0}
     assert present_invoice(None) is None
 
 

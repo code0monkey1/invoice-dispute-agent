@@ -1,5 +1,6 @@
 """Invoice rules with no framework, database or agent: plain dicts in, plain values out."""
 import math
+from datetime import date
 
 import pytest
 
@@ -9,6 +10,7 @@ from src.domain.invoice import (
     build_invoice_storage_id,
     clean_client_details,
     compute_balance,
+    days_overdue,
     escalation_target,
     invoice_state,
     is_escalation_level,
@@ -64,8 +66,22 @@ def test_state_fills_blanks_the_database_leaves():
     assert state == {
         "client_name": "", "client_email": "", "invoice_id": "INV-1", "invoice_amount": 500.0, "amount_paid": 0.0,
         "balance_due": 500.0, "days_overdue": 0, "jurisdiction": "", "escalation_level": 1, "status": "active",
-        "follow_up_date": "",
+        "follow_up_date": "", "due_date": "",
     }
+
+
+@pytest.mark.parametrize("row,expected", [
+    ({"due_date": "2026-12-01", "days_overdue": 3}, 25),
+    ({"due_date": "2027-01-15"}, 0),
+    ({"due_date": "2026-12-26"}, 0),
+    ({"due_date": "2026-12-01", "status": "paid"}, 0),
+    # saved before due dates existed: count on from the day it was added
+    ({"days_overdue": 5, "created_at": "2026-11-26 09:00:00"}, 35),
+    ({"days_overdue": 0, "created_at": "2026-11-26 09:00:00"}, 0),  # may not have been due yet
+    ({"days_overdue": 5}, 5),
+])
+def test_days_overdue_are_counted_today(row, expected):
+    assert days_overdue(row, date(2026, 12, 26)) == expected
 
 
 # --- what an approval may commit --------------------------------------------------

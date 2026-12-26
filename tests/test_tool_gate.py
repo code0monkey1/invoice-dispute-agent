@@ -28,6 +28,7 @@ VALID_ARGS = {
     "check_invoice_status": {},
     "draft_invoice_delivery_email": {"subject": "Invoice", "body": "Please find it attached."},
     "draft_polite_reminder": {},
+    "draft_payment_date_confirmation": {},
     "escalate_dispute": {},
     "draft_formal_demand_letter": {},
     "lookup_small_claims_procedures": {"jurisdiction": "California"},

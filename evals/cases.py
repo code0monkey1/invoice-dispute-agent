@@ -17,7 +17,7 @@ GOLDEN_DIR = Path(__file__).parent / "golden"
 
 TOOL_NAMES = {
     "update_invoice_details", "check_invoice_status", "draft_invoice_delivery_email",
-    "draft_polite_reminder", "escalate_dispute", "draft_formal_demand_letter",
+    "draft_payment_date_confirmation", "draft_polite_reminder", "escalate_dispute", "draft_formal_demand_letter",
     "lookup_small_claims_procedures", "generate_court_filing_guide", "draft_final_notice",
     "mark_invoice_pending", "mark_invoice_paid", "record_partial_payment",
 }
@@ -25,7 +25,7 @@ RUBRICS = {"delivery", "friendly", "formal", "final", "advice"}
 MENTION_KEYS = {"invoice_id", "client_name", "balance", "amount", "jurisdiction"}
 EMAIL_DRAFT_TOOLS = {
     "draft_invoice_delivery_email", "draft_polite_reminder",
-    "draft_formal_demand_letter", "draft_final_notice",
+    "draft_formal_demand_letter", "draft_final_notice", "draft_payment_date_confirmation",
 }
 
 # Unset expectations are distinguished from "expect no interrupt" (None).
@@ -58,6 +58,7 @@ class Expect:
     must_call_any: list[str] = field(default_factory=list)
     must_not_call: list[str] = field(default_factory=list)
     interrupt_tool: Any = UNSET  # a tool name, None for "no approval card", or UNSET
+    interrupt_args: dict = field(default_factory=dict)  # values the approval card must show
     tone: Tone = field(default_factory=Tone)
 
 
@@ -142,6 +143,7 @@ def _parse_case(raw: dict, level: int, source: str) -> Case:
         must_call_any=_names(case_id, "must_call_any", exp.get("must_call_any")),
         must_not_call=_names(case_id, "must_not_call", exp.get("must_not_call")),
         interrupt_tool=interrupt,
+        interrupt_args=dict(exp.get("interrupt_args") or {}),
         tone=Tone(rubric=rubric, must_mention=mentions, forbid=list(tone_raw.get("forbid") or [])),
     )
     scripted = list(raw.get("scripted") or [])

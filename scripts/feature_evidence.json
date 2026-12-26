@@ -9,6 +9,11 @@
     "target": "tests/test_create_validation.py::test_same_number_for_two_users_is_two_invoices",
     "description": "The API accepted the same invoice number for two different users and stored two separately owned invoices."
   },
+  "promised-payment-date": {
+    "mode": "browser-video",
+    "target": "e2e/promised-payment-date.e2e.ts",
+    "description": "A client's 'by Friday' became the right full date on the approval card. The freelancer changed it, asked for a confirmation email, and approved that email with the changed date in it."
+  },
   "reminder-sign-off-and-log": {
     "mode": "browser-video",
     "target": "e2e/reminder-sign-off-and-log.e2e.ts",

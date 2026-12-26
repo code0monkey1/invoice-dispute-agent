@@ -15,6 +15,7 @@ const DRAFT_LABELS: Record<string, string> = {
   draft_polite_reminder: 'Friendly reminder ready for you',
   draft_formal_demand_letter: 'Formal demand ready for you',
   draft_final_notice: 'Final notice ready for you',
+  draft_payment_date_confirmation: 'Payment date email ready for you',
   draft_invoice_delivery_email: 'Invoice email ready for you',
   mark_invoice_paid: 'Payment update to confirm',
   record_partial_payment: 'Payment update to confirm',

@@ -153,6 +153,7 @@ class EvalHarness:
             self._api.handle_client_reply(
                 self.db.invoices[invoice_id], case.invoice["client_email"],
                 case.turn.get("subject", "Re: Invoice"), case.turn["client_reply"],
+                case.turn.get("written"),  # a YAML date: the day the client wrote it
             )
             r = await client.get(f"/api/invoices/{invoice_id}/history", headers=headers)
             body = r.json()

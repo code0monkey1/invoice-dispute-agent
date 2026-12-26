@@ -1,6 +1,6 @@
 import { FileText, Shield, MessageSquare, ChevronUp, Pencil, Check, X, User } from 'lucide-react'
 import EscalationBadge from '../EscalationBadge'
-import { formatPromiseDate, shownAmounts } from '../format'
+import { formatOverdue, formatPromiseDate, shownAmounts } from '../format'
 import type { useChatPanel } from '../../hooks/useChatPanel'
 import { SettleConfirmation } from './SettleConfirmation'
 
@@ -125,7 +125,8 @@ export function ChatSidebar({ panel }: { panel: ReturnType<typeof useChatPanel> 
                     ...(agentState.status === 'pending' && agentState.follow_up_date
                       ? [['Promised by', formatPromiseDate(agentState.follow_up_date)]]
                       : []),
-                    ['Overdue', `${agentState.days_overdue} days`],
+                    ...(agentState.due_date ? [['Due', formatPromiseDate(agentState.due_date)]] : []),
+                    ['Overdue', formatOverdue(agentState.days_overdue)],
                     ['Jurisdiction', agentState.jurisdiction],
                   ].map(([label, value]) => (
                     <div key={label} className="flex justify-between items-baseline">

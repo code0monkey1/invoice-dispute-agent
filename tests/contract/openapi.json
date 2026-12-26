@@ -189,9 +189,28 @@
       "type": "string"
      },
      "days_overdue": {
-      "minimum": 0.0,
-      "title": "Days Overdue",
-      "type": "integer"
+      "anyOf": [
+       {
+        "minimum": 0.0,
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Days Overdue"
+     },
+     "due_date": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Due Date"
      },
      "invoice_amount": {
       "exclusiveMinimum": 0.0,
@@ -214,7 +233,6 @@
      "client_name",
      "client_email",
      "invoice_amount",
-     "days_overdue",
      "jurisdiction"
     ],
     "title": "InvoiceCreateRequest",
@@ -237,6 +255,18 @@
        }
       ],
       "title": "Edited Action"
+     },
+     "follow_up_date": {
+      "anyOf": [
+       {
+        "format": "date",
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Follow Up Date"
      },
      "message": {
       "anyOf": [

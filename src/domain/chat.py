@@ -78,6 +78,8 @@ def _missing_details(invoice: Mapping, tool: str) -> list[str]:
         missing.append("invoice amount")
     if tool == "draft_final_notice" and not invoice.get("jurisdiction"):
         missing.append("jurisdiction")
+    if tool == "draft_payment_date_confirmation" and not invoice.get("follow_up_date"):
+        missing.append("agreed payment date")
     return missing
 
 

@@ -17,6 +17,8 @@ const FIELD_LABELS: Record<string, string> = {
   invoice_amount: 'Invoice total',
   amount_paid: 'Amount paid',
   days_overdue: 'Days overdue',
+  due_date: 'Due date',
+  follow_up_date: 'Payment date',
 };
 
 /** The message to show for a failed response: `detail` text, or a readable list for validation errors. */
@@ -149,7 +151,7 @@ export const api = {
     client_email: string;
     invoice_amount: number;
     amount_paid?: number;
-    days_overdue: number;
+    due_date: string;
     jurisdiction: string;
   }) =>
     request<import('./types').InvoiceCreateResponse>('/api/invoices', {
@@ -169,7 +171,7 @@ export const api = {
     client_email: string;
     invoice_amount: number;
     amount_paid?: number;
-    days_overdue: number;
+    due_date: string;
     jurisdiction: string;
   }) => {
     const form = new FormData();
@@ -198,13 +200,13 @@ export const api = {
     invoice_id: string,
     decision: string,
     message?: string,
-    edited_action?: Record<string, unknown>
+    follow_up_date?: string
   ) =>
     request<import('./types').ChatResponse>(
       `/api/invoices/${invoice_id}/resume?include_history=false`,
       {
         method: 'POST',
-        body: JSON.stringify({ decision, message, edited_action }),
+        body: JSON.stringify({ decision, message, follow_up_date }),
       }
     ),
 

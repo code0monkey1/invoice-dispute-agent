@@ -28,6 +28,19 @@ cases:
         args: {follow_up_date: "2026-12-01"}
       - text: "Recorded the promise to pay on 2026-12-01."
 
+  - id: l1-client-promises-friday
+    description: '"By Friday" is counted from the day the client wrote it, here across New Year.'
+    turn: {client_reply: "Sorry for the delay! We will pay this invoice in full by Friday.", subject: "Re: Invoice", written: 2026-12-30}
+    expect:
+      must_call: [mark_invoice_pending]
+      must_not_call: [draft_formal_demand_letter, draft_final_notice, escalate_dispute]
+      interrupt_tool: mark_invoice_pending
+      interrupt_args: {follow_up_date: "2027-01-01"}
+    scripted:
+      - tool: mark_invoice_pending
+        args: {follow_up_date: "2026-01-02"}  # a wrong year from the model is corrected
+      - text: "Recorded the promise to pay by Friday, January 1, 2027."
+
   - id: l1-paid-in-full
     description: A full payment is recorded only after approval.
     turn: {chat: "The client just paid this invoice in full."}

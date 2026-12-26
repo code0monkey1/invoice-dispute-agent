@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import Dashboard from '../Dashboard';
@@ -11,7 +11,9 @@ const settleInvoice = vi.hoisted(() => vi.fn());
 const createInvoice = vi.hoisted(() => vi.fn());
 const getConversation = vi.hoisted(() => vi.fn());
 
-vi.mock('../../api', () => ({ api: { getConversation } }));
+const parseInvoiceFile = vi.hoisted(() => vi.fn());
+
+vi.mock('../../api', () => ({ api: { getConversation, parseInvoiceFile } }));
 
 vi.mock('../../hooks/useInvoices', () => ({
   useInvoices: () => ({ invoices: state.invoices, loading: state.loading, loadError: state.loadError, createInvoice, settleInvoice, refetch: vi.fn() }),
@@ -231,11 +233,28 @@ describe('Dashboard', () => {
     await user.type(screen.getByLabelText('Client Name'), 'Duplicate Client');
     await user.type(screen.getByLabelText('Client Email'), 'billing@example.test');
     await user.type(screen.getByLabelText('Invoice total ($)'), '1200');
-    await user.type(screen.getByLabelText('Days Overdue'), '10');
+    await user.type(screen.getByLabelText('Due date'), '2026-12-01');
     await user.type(screen.getByLabelText('Client location (for legal notices)'), 'California');
     await user.click(screen.getByRole('button', { name: 'Start chasing' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent("Invoice 'inv-1' already exists");
+    const [sent] = createInvoice.mock.calls[0]!;
+    expect(sent).toMatchObject({ due_date: '2026-12-01' });
+    expect(sent).not.toHaveProperty('days_overdue');
     expect(screen.getByLabelText('Invoice ID')).toHaveValue('inv-1');
+  });
+
+  it.each([
+    [{ due_date: '2026-11-30', days_overdue: 3 }, '2026-11-30'],
+    // Only a number of days on the page: count back from today.
+    [{ due_date: null, days_overdue: 0 }, new Date().toLocaleDateString('en-CA')],
+    [{ due_date: 'Net 30', days_overdue: null }, ''],
+  ])('fills the due date from an uploaded invoice (%o)', async (extracted, expected) => {
+    parseInvoiceFile.mockResolvedValue({ extracted: { invoice_id: 'UP-1', ...extracted }, warnings: [] });
+    renderDashboard();
+    await userEvent.click(screen.getAllByRole('button', { name: 'Chase an invoice' })[0]!);
+    await userEvent.upload(document.querySelector<HTMLInputElement>('input[type="file"]')!, new File(['x'], 'a.pdf', { type: 'application/pdf' }));
+    await waitFor(() => expect(screen.getByLabelText('Invoice ID')).toHaveValue('UP-1'));
+    expect(screen.getByLabelText('Due date')).toHaveValue(expected);
   });
 });
