@@ -4,10 +4,12 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../api'
 import { useChat } from './useChat'
 import { qk, senderQuery } from './queries'
+import type { PromiseApproval } from '../components/DraftApproval'
 
-const DRAFT_TOOLS = ['draft_invoice_delivery_email', 'draft_polite_reminder', 'draft_formal_demand_letter', 'draft_final_notice']
+const DRAFT_TOOLS = ['draft_invoice_delivery_email', 'draft_polite_reminder', 'draft_formal_demand_letter', 'draft_final_notice', 'draft_payment_date_confirmation']
 const APPROVAL_TOOLS = [...DRAFT_TOOLS, 'mark_invoice_pending', 'mark_invoice_paid', 'record_partial_payment']
 const INVOICE_DELIVERY_PROMPT = 'Please draft the first invoice delivery email for this invoice. The email should tell the client the invoice is attached, reference the invoice number and amount due, and ask them to review and pay it.'
+const DATE_CONFIRMATION_PROMPT = 'Please draft an email confirming the payment date with the client.'
 // Asks only for what the agent can see: invoice figures, a count of emails sent, and this chat.
 const SUMMARY_PROMPT = "Give me a summary of this invoice: client, amount and balance due, status, days overdue, escalation level, how many emails have been sent, what has happened so far in this chat, and what you'd suggest doing next."
 
@@ -94,6 +96,16 @@ export function useChatPanel() {
       approve()
     }
   }, [approve, interrupt, loading])
+
+  // The date is saved first, so the email can only ever name a saved date.
+  const handleApprove = async (approvedDraft?: string, promise?: PromiseApproval) => {
+    if (!promise) {
+      await approve(approvedDraft)
+      return
+    }
+    const saved = await approve(undefined, promise.followUpDate)
+    if (saved && promise.confirmByEmail) await sendMessage(DATE_CONFIRMATION_PROMPT)
+  }
 
   const handleSend = () => {
     if (!input.trim() || loading) return
@@ -205,7 +217,7 @@ export function useChatPanel() {
     error,
     sendMessage,
     settle,
-    approve,
+    handleApprove,
     reject,
     displayInvoiceId,
     hasSavedConversation,

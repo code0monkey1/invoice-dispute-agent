@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import DraftApproval from '../DraftApproval';
 import type { Interrupt } from '../../types';
@@ -135,5 +135,54 @@ describe('DraftApproval preview fidelity', () => {
     const preview = screen.getByTestId('draft-preview');
     expect(preview).toHaveTextContent('Extra line one');
     expect(preview).toHaveTextContent('Extra line two');
+  });
+});
+
+describe('DraftApproval promised payment date', () => {
+  const promise = (follow_up_date: string): Interrupt =>
+    ({ tool: 'mark_invoice_pending', args: { follow_up_date }, description: '' });
+
+  function renderPromise(date: string, onApprove = vi.fn()) {
+    render(<DraftApproval interrupt={promise(date)} onApprove={onApprove} onReject={vi.fn()} loading={false} />);
+    return onApprove;
+  }
+
+  it('shows the full date with its weekday and approves it, without an email unless asked', async () => {
+    const onApprove = renderPromise('2100-01-01');
+    expect(screen.getByText('Friday, January 1, 2100')).toBeVisible();
+    expect(screen.getByRole('checkbox', { name: /email confirming this date/i })).not.toBeChecked();
+
+    await userEvent.click(screen.getByRole('button', { name: /confirm/i }));
+    expect(onApprove).toHaveBeenCalledExactlyOnceWith(undefined, { followUpDate: '2100-01-01', confirmByEmail: false });
+  });
+
+  it('approves the date the owner changed it to, with the confirmation email when ticked', async () => {
+    const onApprove = renderPromise('2100-01-01');
+    fireEvent.change(screen.getByLabelText('Payment date'), { target: { value: '2100-01-08' } });
+    expect(screen.getByText('Friday, January 8, 2100')).toBeVisible();
+    await userEvent.click(screen.getByRole('checkbox', { name: /email confirming this date/i }));
+    await userEvent.click(screen.getByRole('button', { name: /confirm/i }));
+    expect(onApprove).toHaveBeenCalledExactlyOnceWith(undefined, { followUpDate: '2100-01-08', confirmByEmail: true });
+  });
+
+  it('warns about a date that has passed and cannot confirm an empty one', () => {
+    renderPromise('2020-01-03');
+    expect(screen.getByText(/this date has already passed/i)).toBeVisible();
+    fireEvent.change(screen.getByLabelText('Payment date'), { target: { value: '' } });
+    expect(screen.getByRole('button', { name: /confirm/i })).toBeDisabled();
+  });
+
+  it('starts over when the agent proposes another date', () => {
+    const props = { onApprove: vi.fn(), onReject: vi.fn(), loading: false };
+    const { rerender } = render(<DraftApproval interrupt={promise('2100-01-01')} {...props} />);
+    fireEvent.change(screen.getByLabelText('Payment date'), { target: { value: '2100-01-08' } });
+    rerender(<DraftApproval interrupt={promise('2100-02-05')} {...props} />);
+    expect(screen.getByLabelText('Payment date')).toHaveValue('2100-02-05');
+  });
+
+  it('shows the weekday of a partial payment too', () => {
+    render(<DraftApproval interrupt={{ tool: 'record_partial_payment', args: { amount_paid: 50, payment_date: '2026-12-25' }, description: '' }}
+      onApprove={vi.fn()} onReject={vi.fn()} loading={false} />);
+    expect(screen.getByText(/Friday, December 25, 2026/)).toBeVisible();
   });
 });

@@ -183,6 +183,7 @@ def extract_state(response):
         "jurisdiction": response.get("jurisdiction", ""),
         "status": response.get("status", "active"),
         "follow_up_date": response.get("follow_up_date", "") or "",
+        "due_date": response.get("due_date", "") or "",
         "communication_history": response.get("communication_history", []),
     }
 

@@ -170,6 +170,13 @@ def test_check_tools_reports_each_kind_of_miss():
     assert "a" in text and "b or c" in text and "d" in text and "interrupt" in text
 
 
+def test_check_tools_compares_what_the_approval_card_shows():
+    expect = Expect(interrupt_args={"follow_up_date": "2027-01-01"})
+    assert check_tools(expect, [], "mark_invoice_pending", {"follow_up_date": "2027-01-01"}) == []
+    assert check_tools(expect, [], "mark_invoice_pending", {"follow_up_date": "2026-01-02"})
+    assert check_tools(expect, [], None)
+
+
 INVOICE = {"invoice_id": "INV-9", "client_name": "Acme Corp", "invoice_amount": 1200, "amount_paid": 0,
            "balance_due": 1200, "jurisdiction": "California"}
 

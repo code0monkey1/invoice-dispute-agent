@@ -141,11 +141,12 @@ export function useChat(invoiceId: string) {
     }
   }, [settleAsync, invoiceId, showError])
 
-  const approve = useCallback(async (approvedDraft?: string) => {
+  // Resolves to true once the decision is saved and no other card is waiting.
+  const approve = useCallback(async (approvedDraft?: string, followUpDate?: string): Promise<boolean> => {
     setLastEmailSent(null)
     setError(null)
     try {
-      const res = await run({ invoiceId, visit, call: () => api.resume(invoiceId, 'approve', approvedDraft) })
+      const res = await run({ invoiceId, visit, call: () => api.resume(invoiceId, 'approve', approvedDraft, followUpDate) })
       if (res.email_sent !== undefined) {
         setLastEmailSent({ sent: res.email_sent, id: res.email_id, status: res.email_status, note: res.email_note })
         // A confirmation can go quickly; an explanation of why nothing was sent stays longer.
@@ -154,9 +155,11 @@ export function useChat(invoiceId: string) {
       // Sending adds to the communication log.
       void qc.invalidateQueries({ queryKey: qk.conversation(invoiceId) })
       void qc.invalidateQueries({ queryKey: qk.history(invoiceId) })
+      return !res.interrupt
     } catch (err) {
       console.error('Approve error:', err)
       showError(err, 'Something went wrong')
+      return false
     }
   }, [run, invoiceId, visit, qc, showError])
 

@@ -8,6 +8,7 @@ DRAFT_LABELS = {
     'draft_polite_reminder': 'Polite Reminder',
     'draft_formal_demand_letter': 'Formal Demand',
     'draft_final_notice': 'Final Notice',
+    'draft_payment_date_confirmation': 'Payment Date Confirmation',
 }
 _DRAFT_VERBS = 'draft|write|prepare|compose|create|generate|revise'
 
@@ -82,6 +83,9 @@ def _targets(text):
     if (re.search(r'\binvoice delivery\b|\b(?:send|resend|email|mail|draft|write|prepare)\s+(?:(?:the|this|my|an|a)\s+)?invoice\b', text)
             or (not targets and re.search(r'\binvoice\b', text))):
         targets.add('draft_invoice_delivery_email')
+    if (not targets - {'draft_invoice_delivery_email'}
+            and re.search(r'\bconfirm(?:s|ing|ation)?\b[^.;!?]{0,40}\b(?:payment|pay|promised|agreed)\b[^.;!?]{0,10}\bdate\b', text)):
+        targets = {'draft_payment_date_confirmation'}
     return targets
 
 

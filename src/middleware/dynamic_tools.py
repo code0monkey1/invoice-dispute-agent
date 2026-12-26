@@ -12,6 +12,7 @@ from src.tools.drafting import (
     draft_polite_reminder,
     draft_formal_demand_letter,
     draft_final_notice,
+    draft_payment_date_confirmation,
 )
 from src.tools.invoice import check_invoice_status
 from src.tools.legal import lookup_small_claims_procedures, generate_court_filing_guide
@@ -19,6 +20,10 @@ from src.tools.escalation import escalate_dispute, update_invoice_details
 from src.tools.payment_tools import mark_invoice_pending, mark_invoice_paid, record_partial_payment
 
 logger = logging.getLogger("invoicechaser")
+
+# Confirming a payment date by email is optional, so the agent never offers it
+# by itself: only an owner request for that email makes the tool available.
+OWNER_REQUESTED_DRAFT = "draft_payment_date_confirmation"
 
 PAYMENT_TOOLS = [mark_invoice_pending, mark_invoice_paid, record_partial_payment]
 
@@ -35,6 +40,7 @@ LEVEL_1_TOOLS = [
     draft_polite_reminder,
     escalate_dispute,
     update_invoice_details,
+    draft_payment_date_confirmation,
 ] + PAYMENT_TOOLS
 
 LEVEL_2_TOOLS = LEVEL_1_TOOLS + [
@@ -73,6 +79,8 @@ def dynamic_tool_middleware(
     if getattr(ctx, 'suppress_email_drafts', False):
         tools = [tool for tool in tools if tool.name not in DRAFT_LABELS]
     required = getattr(ctx, 'required_draft_tool', None) if not getattr(ctx, 'untrusted_input', False) else None
+    if required != OWNER_REQUESTED_DRAFT:
+        tools = [tool for tool in tools if tool.name != OWNER_REQUESTED_DRAFT]
     overrides = {'tools': tools}
     if required:
         if required not in DRAFT_LABELS or required not in {t.name for t in tools}:
@@ -117,7 +125,8 @@ def enforce_tool_gate(state, runtime) -> dict | None:
     untrusted = bool(getattr(runtime.context, "untrusted_input", False))
     suppress_drafts = bool(getattr(runtime.context, 'suppress_email_drafts', False))
     calls = messages[-1].tool_calls
-    reasons = {c["id"]: _refusal(c["name"], level, untrusted, suppress_drafts) for c in calls}
+    requested = getattr(runtime.context, "required_draft_tool", None)
+    reasons = {c["id"]: _refusal(c["name"], level, untrusted, suppress_drafts, requested) for c in calls}
     if not any(reasons.values()):
         return None
 
@@ -151,11 +160,12 @@ REFUSAL_MESSAGES = {
 }
 
 
-def _refusal(name: str, level: int, untrusted: bool, suppress_drafts: bool = False) -> str | None:
+def _refusal(name: str, level: int, untrusted: bool, suppress_drafts: bool = False,
+             requested: str | None = None) -> str | None:
     if name not in {t.name for t in tools_for_level(level)}:
         return "level"
     if untrusted and name in UNAPPROVED_STATE_TOOLS:
         return "untrusted_input"
-    if suppress_drafts and name in DRAFT_LABELS:
+    if (suppress_drafts and name in DRAFT_LABELS) or (name == OWNER_REQUESTED_DRAFT and requested != name):
         return 'email_preparation'
     return None

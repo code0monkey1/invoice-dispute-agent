@@ -14,6 +14,7 @@ from src.domain.invoice import (
     build_invoice_storage_id,
     clean_client_details,
     compute_balance,
+    days_overdue,
     escalation_target,
     invoice_state,
     is_escalation_level,
@@ -45,8 +46,8 @@ def safe_filename(filename: str) -> str:
     return cleaned or "invoice"
 
 
-def present_invoice(invoice: dict | None) -> dict | None:
-    """Add the user-facing invoice number to invoice payloads."""
+def present_invoice(invoice: dict | None, today: date | None = None) -> dict | None:
+    """Add the user-facing invoice number, balance and current days overdue to invoice payloads."""
     if not invoice:
         return None
 
@@ -54,6 +55,7 @@ def present_invoice(invoice: dict | None) -> dict | None:
     payload["invoice_id"] = parse_public_invoice_id(payload["id"])
     payload["amount_paid"] = float(payload.get("amount_paid", 0) or 0)
     payload["invoice_amount"] = float(payload.get("invoice_amount", 0) or 0)
+    payload["days_overdue"] = days_overdue(payload, today)
     payload["balance_due"] = compute_balance(payload["invoice_amount"], payload["amount_paid"])
     return payload
 
@@ -78,6 +80,9 @@ class InvoiceUseCases:
             raise InvoiceExists(fields["invoice_id"])
 
         balance_due = compute_balance(fields["invoice_amount"], fields["amount_paid"])
+        due_date = fields.get("due_date")
+        due_date = due_date.isoformat() if due_date else None
+        overdue = days_overdue({"due_date": due_date, "days_overdue": fields.get("days_overdue")})
         file_metadata = file_metadata or {}
         invoice = present_invoice(self._invoices.create_invoice(
             invoice_id=storage_id,
@@ -86,7 +91,8 @@ class InvoiceUseCases:
             client_email=fields["client_email"],
             invoice_amount=fields["invoice_amount"],
             amount_paid=fields["amount_paid"],
-            days_overdue=fields["days_overdue"],
+            days_overdue=overdue,
+            due_date=due_date,
             jurisdiction=fields["jurisdiction"],
             status="paid" if balance_due <= 0 else "active",
             invoice_file_path=file_metadata.get("path"),
@@ -101,7 +107,8 @@ class InvoiceUseCases:
             "invoice_amount": fields["invoice_amount"],
             "amount_paid": fields["amount_paid"],
             "balance_due": balance_due,
-            "days_overdue": fields["days_overdue"],
+            "days_overdue": overdue,
+            "due_date": due_date or "",
             "jurisdiction": fields["jurisdiction"],
             "escalation_level": 1,
             "status": "paid" if balance_due <= 0 else "active",
@@ -154,6 +161,7 @@ class InvoiceUseCases:
             invoice_amount=fields["invoice_amount_cents"] / 100,
             amount_paid=0,
             days_overdue=max(0, (today - due).days),  # not due yet is not overdue
+            due_date=due.isoformat(),
             jurisdiction=fields["jurisdiction"],
             status="active",
             invoice_file_path=fields["storage_path"],
@@ -161,7 +169,7 @@ class InvoiceUseCases:
             invoice_file_mime="application/pdf",
             invoice_file_size=fields["file_size"],
         )
-        return present_invoice(invoice)
+        return present_invoice(invoice, today)
 
     def list_for_user(self, user_id: str) -> list[dict]:
         """The user's invoices with message counts and any draft waiting for approval."""

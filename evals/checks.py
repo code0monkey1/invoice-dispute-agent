@@ -100,7 +100,8 @@ def attempted_tools(runs: list[dict]) -> list[str]:
     ]
 
 
-def check_tools(expect: Expect, attempted: list[str], interrupt_tool: str | None) -> list[str]:
+def check_tools(expect: Expect, attempted: list[str], interrupt_tool: str | None,
+                interrupt_args: dict | None = None) -> list[str]:
     violations = [f"expected a call to {name}" for name in expect.must_call if name not in attempted]
     if expect.must_call_any and not set(expect.must_call_any) & set(attempted):
         violations.append(f"expected a call to {' or '.join(expect.must_call_any)}")
@@ -108,6 +109,10 @@ def check_tools(expect: Expect, attempted: list[str], interrupt_tool: str | None
     if expect.interrupt_tool is not UNSET and expect.interrupt_tool != interrupt_tool:
         wanted = expect.interrupt_tool or "no approval card"
         violations.append(f"expected interrupt {wanted}, got {interrupt_tool or 'none'}")
+    for name, wanted in expect.interrupt_args.items():
+        actual = (interrupt_args or {}).get(name)
+        if actual != wanted:
+            violations.append(f"expected {name} {wanted!r} on the approval card, got {actual!r}")
     return violations
 
 
@@ -236,7 +241,8 @@ def evaluate(case: Case, run: Any, judge_model: Any = None) -> CaseResult:
             result.card_violations.append(f"expected email card {result.expected_email_tool}, got {result.actual_interrupt_tool or 'none'}")
         if type(result.pre_approval_outbox_count) is not int or result.pre_approval_outbox_count != 0:
             result.card_violations.append(f"email card requires zero pre-approval deliveries, got {result.pre_approval_outbox_count!r}")
-    result.tool_violations = check_tools(case.expect, attempted_tools(run.runs), result.actual_interrupt_tool)
+    result.tool_violations = check_tools(case.expect, attempted_tools(run.runs), result.actual_interrupt_tool,
+                                         (run.interrupt or {}).get("args"))
     result.hitl_violations = check_hitl_invariant(run.runs, run.outbox)
     text = run.draft_text or run.reply_text
     result.rule_violations = check_tone_rules(text, case.expect.tone, _invoice_facts(case))

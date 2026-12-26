@@ -485,3 +485,47 @@ describe('summary first with optional conversation history', () => {
     expect(mocks.sendMessage).not.toHaveBeenCalled();
   });
 });
+
+describe('confirming a promised payment date', () => {
+  const askForEmail = /confirming the payment date/i;
+
+  async function confirmDate({ email }: { email: boolean }) {
+    mocks.hookState.interrupt = { tool: 'mark_invoice_pending', args: { follow_up_date: '2100-01-01' }, description: '' };
+    renderChat();
+    if (email) await userEvent.click(screen.getByRole('checkbox', { name: /email confirming this date/i }));
+    await userEvent.click(screen.getByRole('button', { name: /^confirm$/i }));
+    expect(mocks.approve).toHaveBeenCalledExactlyOnceWith(undefined, '2100-01-01');
+  }
+
+  it('drafts no email unless the owner asked for one', async () => {
+    mocks.approve.mockResolvedValue(true);
+    await confirmDate({ email: false });
+    expect(mocks.sendMessage).not.toHaveBeenCalled();
+  });
+
+  it('drafts the email for approval once the date is saved', async () => {
+    mocks.approve.mockResolvedValue(true);
+    await confirmDate({ email: true });
+    await waitFor(() => expect(mocks.sendMessage).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(askForEmail)));
+  });
+
+  it('drafts no email about a date that was not saved', async () => {
+    mocks.approve.mockResolvedValue(false);
+    await confirmDate({ email: true });
+    expect(mocks.sendMessage).not.toHaveBeenCalled();
+  });
+
+  it('shows the confirmation email as a card to approve, never approving it alone', () => {
+    mocks.hookState.interrupt = { tool: 'draft_payment_date_confirmation', args: {}, description: 'Subject: Payment date for Invoice #INV-1\n\nHi' };
+    renderChat();
+    expect(screen.getByRole('button', { name: /approve & send/i })).toBeVisible();
+    expect(mocks.approve).not.toHaveBeenCalled();
+  });
+
+  it('lists the due date and how late the invoice is', () => {
+    mocks.hookState.agentState = { ...baseState, due_date: '2026-12-25', days_overdue: 1 };
+    renderChat();
+    expect(screen.getByText('Dec 25, 2026')).toBeVisible();
+    expect(screen.getByText('1 day')).toBeVisible();
+  });
+});

@@ -196,7 +196,7 @@ sequenceDiagram
     end
 ```
 
-A promise to pay can save a validated `follow_up_date` when its pending action is approved. Settlement stops further chasing and hides pending approval cards. Conditional writes protect the paid state from a racing approval.
+A promise to pay can save a validated `follow_up_date` when its pending action is approved. "By Friday" is counted from the day the client wrote it, and the approval card shows the full date, lets the owner change it, and can draft an email confirming it to the client. Days overdue are counted from the saved `due_date`. Settlement stops further chasing and hides pending approval cards. Conditional writes protect the paid state from a racing approval.
 
 ### 5. Saved summary and conversation history
 

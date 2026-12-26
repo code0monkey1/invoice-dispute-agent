@@ -34,7 +34,7 @@ Conversation store: `DATABASE_URL` is Supabase's transaction pooler (6543), logg
 
 - **`api/index.py`** exports the module-level FastAPI app for Vercel. **`web/bootstrap.py`** composes the live dependencies; collaborators are read through the mutable `Deps` container at call time so tests can replace them after import.
 - **`web/app.py`**, **`web/identity.py`**, **`web/schemas.py`**, and **`web/routers/`** own HTTP setup, identity, validation and feature routes. `web/spa.py` serves `frontend/dist` when a frontend build exists (local runs only; Vercel uses the CDN). The API includes OAuth, sender profiles, invoice files/CRUD, chat, summaries/history, approvals, tracing, and the Resend inbound webhook at `/api/email/inbound`.
-- **`src/domain/`** contains invoice rules, escalation policy, email wording, the duplicate-send window and the chat-topic guard. It imports only the standard library. Shared email wording preserves the original, distinct tool-result and approval-preview amount formatting.
+- **`src/domain/`** contains invoice rules, escalation policy, relative dates (`dates.py`), email wording, the duplicate-send window and the chat-topic guard. It imports only the standard library. Shared email wording preserves the original, distinct tool-result and approval-preview amount formatting.
 - **`src/ports.py`** defines store, email, session, tracing and clock protocols. **`src/usecases/`** owns application flows and depends only on ports and the domain. `src/usecases/invoices.py` owns invoice writes, including payment outcomes, escalation and settlement.
 - **`src/adapters/supabase/`** implements persistence over REST and encrypted OAuth token storage. **`src/adapters/agent_session.py`** owns invoice thread addressing, interrupt inspection and read-before-sync.
 - **`src/agent.py`**, **`src/tools/`**, and **`src/middleware/`** remain the LangGraph adapter. `src/checkpointer.py` selects pooled Postgres checkpoints or memory fallback. Payment/status tools require human approval; `web/approval.py` reads pending state before syncing, sends and logs approved email before resuming, then commits the approved outcome through the invoice use case.
@@ -67,6 +67,9 @@ Golden set in `evals/golden/level_{0..3}.yaml`. `harness.py` runs a case through
 `pytest` (backend, includes eval tier 1) and `cd frontend && npx vitest run`. The fakes shared by tests and evals are in `tests/fakes.py`.
 
 For recorded merge evidence, see [Feature evidence](docs/feature-evidence.md).
+
+### Dates
+`due_date` and `follow_up_date` are `YYYY-MM-DD` text. Never read the stored `days_overdue` column: `days_overdue()` in `src/domain/invoice.py` counts it from `due_date` (older rows have none and are estimated). The model never decides what "by Friday" means: `src/middleware/promise_dates.py` corrects its date from the message text and the day it was written (the client's email `Date` header, or today in UTC for the owner's chat) before the approval card, or asks the owner. `draft_payment_date_confirmation` is available only when the owner asks for that email.
 
 ## External Services
 - **Groq API** (LLM — configurable with `GROQ_MODEL`, default `openai/gpt-oss-120b`)

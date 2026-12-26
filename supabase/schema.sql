@@ -28,7 +28,8 @@ CREATE TABLE IF NOT EXISTS invoices (
     client_email      TEXT NOT NULL,
     invoice_amount    REAL NOT NULL,
     amount_paid       REAL NOT NULL DEFAULT 0,
-    days_overdue      INTEGER NOT NULL DEFAULT 0,
+    days_overdue      INTEGER NOT NULL DEFAULT 0,  -- when the invoice was added; see due_date
+    due_date          TEXT,
     jurisdiction      TEXT,
     escalation_level  INTEGER NOT NULL DEFAULT 0,
     gmail_thread_id   TEXT,
@@ -57,6 +58,9 @@ ALTER TABLE invoices ALTER COLUMN status SET DEFAULT 'active';
 ALTER TABLE invoices ADD COLUMN IF NOT EXISTS reply_token TEXT UNIQUE;
 -- Promise to pay: set with status "pending" when the user approves mark_invoice_pending.
 ALTER TABLE invoices ADD COLUMN IF NOT EXISTS follow_up_date TEXT;
+-- Days overdue are counted from this (YYYY-MM-DD) on every read. NULL for invoices added
+-- before the column existed: src/domain/invoice.py counts on from days_overdue and created_at.
+ALTER TABLE invoices ADD COLUMN IF NOT EXISTS due_date TEXT;
 
 CREATE TABLE IF NOT EXISTS communication_history (
     id          BIGSERIAL PRIMARY KEY,

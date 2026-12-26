@@ -11,6 +11,7 @@ import logging
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from langchain_core.messages import AIMessage, HumanMessage
 
+from src.domain import dates
 from src.domain.chat import email_preflight, is_invoice_chat_message as invoice_chat_policy
 from src.domain.invoice import escalation_name, invoice_state as invoice_state_from_db, next_escalation_level, parse_public_invoice_id
 from src.email_drafts import DRAFT_LABELS, DraftPreparationError, is_email_information, resolve_email_request
@@ -127,6 +128,10 @@ def create_chat_router(*, deps, runs, contexts, invoices, caller_dependency):
             }
         user = caller.user()
         context = contexts.for_invoice(inv_id, user)
+        context.message_date, context.message_text = dates.utc_today(), req.message
+        named = dates.date_notes(dates.mentioned_dates(req.message, context.message_date))
+        if named:
+            context.invoice_context_summary += f"\nDates in the owner's current message, counted from today: {named}."
         context.suppress_email_drafts = intent is None and is_email_information(req.message)
         prepared = prepare_chat_email(req, invoice, context, config, snapshot, intent, before, request)
         if prepared is not None:

@@ -10,6 +10,8 @@ export interface Invoice {
   amount_paid: number;
   balance_due: number;
   days_overdue: number;
+  /** YYYY-MM-DD; missing on invoices saved before due dates were stored. */
+  due_date?: string | null;
   jurisdiction: string;
   escalation_level: number;
   communication_history: CommunicationEntry[];
@@ -69,6 +71,8 @@ export interface AgentState {
   balance_due: number;
   invoice_id: string;
   days_overdue: number;
+  /** YYYY-MM-DD; missing on invoices saved before due dates were stored. */
+  due_date?: string | null;
   jurisdiction: string;
   status: string;
   follow_up_date?: string | null;

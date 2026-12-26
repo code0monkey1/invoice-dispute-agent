@@ -1,6 +1,7 @@
 import { useState, useMemo } from 'react'
 import { Check, X, Pencil, FileText, Mail, CreditCard, Clock } from 'lucide-react'
 import type { Interrupt } from '../types'
+import { formatLongDate, isIsoDate, isPromiseMissed } from './format'
 
 // Header colours come from the status pairs: green only for paid, neutral otherwise.
 const PAYMENT_TOOLS: Record<string, { label: string; description: string; icon: React.ReactNode; header: string }> = {
@@ -12,7 +13,7 @@ const PAYMENT_TOOLS: Record<string, { label: string; description: string; icon: 
   },
   mark_invoice_pending: {
     label: 'Mark Invoice as Pending',
-    description: 'This will mark the invoice as pending — client has agreed to pay.',
+    description: 'The client agreed to pay by this date. Check it against what they wrote before you confirm.',
     icon: <Clock className="w-4 h-4" />,
     header: 'bg-tint text-ink',
   },
@@ -24,9 +25,15 @@ const PAYMENT_TOOLS: Record<string, { label: string; description: string; icon: 
   },
 }
 
+/** The date the owner confirmed, and whether to draft an email telling the client. */
+export interface PromiseApproval {
+  followUpDate: string
+  confirmByEmail: boolean
+}
+
 interface Props {
   interrupt: Interrupt
-  onApprove: (approvedDraft?: string) => void
+  onApprove: (approvedDraft?: string, promise?: PromiseApproval) => void
   onReject: (message: string) => void
   loading: boolean
   /** Who the email goes to, and the tone it is written in, shown before the owner approves. */
@@ -114,6 +121,9 @@ function reassemble(parts: { subject: string; body: string; senderName: string; 
 export default function DraftApproval({ interrupt, onApprove, onReject, loading, recipient, level }: Props) {
   const paymentAction = PAYMENT_TOOLS[interrupt.tool]
   const initialDraft = interrupt.description || JSON.stringify(interrupt.args, null, 2)
+  const proposedDate = isIsoDate(interrupt.args?.follow_up_date) ? interrupt.args.follow_up_date : ''
+  const [promiseDate, setPromiseDate] = useState(proposedDate)
+  const [confirmByEmail, setConfirmByEmail] = useState(false)
   const [draftContent, setDraftContent] = useState(initialDraft)
   const parsed = useMemo(() => parseDraft(draftContent), [draftContent])
   const signature = [parsed.senderName, parsed.business, parsed.email].filter(Boolean).join('\n')
@@ -134,9 +144,12 @@ export default function DraftApproval({ interrupt, onApprove, onReject, loading,
 
   // A new draft arrived: start over from it (adjusting state while rendering
   // instead of in an effect, so there's no extra render with the stale draft).
-  const [shownDraft, setShownDraft] = useState(initialDraft)
-  if (shownDraft !== initialDraft) {
-    setShownDraft(initialDraft)
+  const proposal = `${interrupt.tool}\n${proposedDate}\n${initialDraft}`
+  const [shownProposal, setShownProposal] = useState(proposal)
+  if (shownProposal !== proposal) {
+    setShownProposal(proposal)
+    setPromiseDate(proposedDate)
+    setConfirmByEmail(false)
     setDraftContent(initialDraft)
     setEditing(false)
     setShowReject(false)
@@ -159,6 +172,7 @@ export default function DraftApproval({ interrupt, onApprove, onReject, loading,
 
   // Payment action confirmation card
   if (paymentAction) {
+    const isPromise = interrupt.tool === 'mark_invoice_pending'
     return (
       <div className="mx-5 my-4 animate-fade-up">
         <div className="bg-white rounded-xl overflow-hidden border-2 border-line shadow-card">
@@ -175,20 +189,44 @@ export default function DraftApproval({ interrupt, onApprove, onReject, loading,
           </div>
           <div className="px-5 py-4">
             <p className="text-sm text-body">{paymentAction.description}</p>
-            {interrupt.args?.follow_up_date != null && (
-              <p className="text-xs text-muted mt-1">Follow-up: {String(interrupt.args.follow_up_date)}</p>
+            {isPromise && (
+              <div className="mt-4 space-y-3">
+                {promiseDate && <p className="text-[18px] font-bold text-ink">{formatLongDate(promiseDate)}</p>}
+                <div>
+                  <label htmlFor="promise-date" className="block text-xs font-bold text-muted uppercase tracking-wider mb-1.5">Payment date</label>
+                  <input
+                    id="promise-date"
+                    type="date"
+                    value={promiseDate}
+                    onChange={(e) => setPromiseDate(e.target.value)}
+                    className="bg-white border border-line-2 rounded-xl px-4 py-2.5 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-coral"
+                  />
+                </div>
+                {isPromiseMissed(promiseDate, new Date()) && (
+                  <p className="text-sm font-semibold text-amber">This date has already passed.</p>
+                )}
+                <label className="flex items-start gap-2.5 text-sm text-body">
+                  <input
+                    type="checkbox"
+                    checked={confirmByEmail}
+                    onChange={(e) => setConfirmByEmail(e.target.checked)}
+                    className="mt-0.5 h-4 w-4 accent-coral"
+                  />
+                  <span>Also draft an email confirming this date to the client. You review it before it is sent.</span>
+                </label>
+              </div>
             )}
             {interrupt.args?.amount_paid != null && (
               <p className="text-xs text-muted mt-1">Payment: ${String(interrupt.args.amount_paid)}</p>
             )}
             {interrupt.args?.payment_date != null && (
-              <p className="text-xs text-muted mt-1">Date: {String(interrupt.args.payment_date)}</p>
+              <p className="text-xs text-muted mt-1">Date: {formatLongDate(String(interrupt.args.payment_date))}</p>
             )}
           </div>
           <div className="px-5 py-4 border-t border-gray-100 flex gap-3">
             <button
-              onClick={() => onApprove()}
-              disabled={loading}
+              onClick={() => isPromise ? onApprove(undefined, { followUpDate: promiseDate, confirmByEmail }) : onApprove()}
+              disabled={loading || (isPromise && !promiseDate)}
               className="btn-coral flex-1 inline-flex items-center justify-center gap-2 text-sm font-bold rounded-xl py-3 shadow-card"
             >
               <Check className="w-4 h-4" strokeWidth={3} /> Confirm

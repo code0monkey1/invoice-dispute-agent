@@ -69,13 +69,14 @@ async def test_rejected_promise_is_not_saved(client, fake_db, scripted):
 
 
 @pytest.mark.asyncio
-async def test_an_unreadable_date_saves_nothing_even_when_approved(client, fake_db, scripted):
+async def test_an_unreadable_date_asks_the_owner_instead_of_showing_a_card(client, fake_db, scripted):
     headers = signed_in(fake_db)
     invoice = await create_invoice(client, headers)
-    scripted.replies = [tool_call("mark_invoice_pending", follow_up_date="next friday")]
-    await chat(client, headers, invoice, "The client says they'll pay the invoice next friday")
+    scripted.replies = [tool_call("mark_invoice_pending", follow_up_date="soon")]
+    body = await chat(client, headers, invoice, "The client says they'll pay the invoice soon")
 
-    await decide(client, headers, invoice, "approve")
+    assert body["interrupt"] is None
+    assert "Which date should I record?" in body["messages"][-1]["content"]
 
     saved = fake_db.invoices[invoice["id"]]
     assert saved["status"] == "active"

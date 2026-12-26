@@ -33,3 +33,9 @@ def draft_formal_demand_letter(runtime: ToolRuntime) -> str:
 def draft_final_notice(runtime: ToolRuntime) -> str:
     """Draft a final notice before legal action. Use at escalation level 3."""
     return render_draft("draft_final_notice", runtime.state, runtime.context, tool_result=True)
+
+
+@tool
+def draft_payment_date_confirmation(runtime: ToolRuntime) -> str:
+    """Draft a short email confirming the saved payment date with the client. Use only when the owner asks for it."""
+    return render_draft("draft_payment_date_confirmation", runtime.state, runtime.context, tool_result=True)
