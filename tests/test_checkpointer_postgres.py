@@ -144,7 +144,7 @@ async def test_concurrent_invoices_keep_their_own_conversations(client, fake_db,
 def test_a_set_up_database_is_reported_as_the_live_store(server):
     from src.checkpointer import make_checkpointer
     saver, status = make_checkpointer(TEST_URL)
-    assert status == {"store": "postgres", "reason": None}
+    assert status() == {"store": "postgres", "reason": None}
     saver.conn.close()
 
 

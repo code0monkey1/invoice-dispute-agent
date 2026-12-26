@@ -21,7 +21,7 @@ export interface Invoice {
   invoice_file_mime?: string | null;
   invoice_file_size?: number | null;
   /** Set by GET /api/invoices: a draft or action is waiting for the user's approval. */
-  awaiting_approval?: boolean;
+  awaiting_approval?: boolean | null; // null: can't be checked right now
   pending_action?: string | null;
 }
 
@@ -87,6 +87,7 @@ export interface ConversationSummary extends SummaryMetadata {
   interrupt: Interrupt | null;
   has_history: boolean;
   has_outbound: boolean;
+  chat_notice?: string | null;
   communication_log?: CommLogEntry[];
   invoice_id: string;
   summary: string | null;
@@ -107,6 +108,8 @@ export interface ChatResponse {
   email_note?: string;
   communications?: SupabaseCommEntry[];
   communication_log?: CommLogEntry[];
+  /** Set while the chat and any waiting approval can't be read; the rest of the page still works. */
+  chat_notice?: string | null;
 }
 
 export interface InvoiceCreateResponse {

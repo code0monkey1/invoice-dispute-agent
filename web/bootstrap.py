@@ -119,7 +119,7 @@ class Runtime:
 
         self.app = create_app(self.deps, self.identity)
         self.app.include_router(create_health_router(
-            checkpointer_status=lambda: agent_module.checkpointer_status,
+            checkpointer_status=lambda: agent_module.checkpointer_status(),
             trace_stats=tracer.stats,
             langsmith_status=langsmith_status,
         ))

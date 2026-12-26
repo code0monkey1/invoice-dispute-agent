@@ -114,10 +114,10 @@ export const api = {
     request<import('./types').ChatResponse>(`/api/invoices/${invoiceId}/history`),
 
   getConversation: async (invoiceId: string): Promise<import('./types').ChatResponse> => {
-    const { summary, state, interrupt, has_history, has_outbound, communication_log, ...metadata } =
+    const { summary, state, interrupt, has_history, has_outbound, communication_log, chat_notice, ...metadata } =
       await request<import('./types').ConversationSummary>(`/api/invoices/${invoiceId}/summary`);
     return { messages: [], communications: [], state, interrupt, has_history, has_outbound,
-      communication_log, summary, summary_metadata: metadata };
+      communication_log, chat_notice, summary, summary_metadata: metadata };
   },
 
   refreshSummary: (invoiceId: string) =>

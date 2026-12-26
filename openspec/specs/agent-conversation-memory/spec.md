@@ -48,18 +48,38 @@ The system SHALL recover from database connections that were closed while idle (
 - **WHEN** a chat request arrives
 - **THEN** the request succeeds and the conversation is read and written normally
 
-### Requirement: Degraded memory is reported, not silent
-If the persistent store is not configured or cannot be reached at startup, the system SHALL continue serving with non-durable, in-process memory and SHALL report this on the health endpoint. In production the health status SHALL be degraded rather than ok.
+### Requirement: Conversations never move to memory in production
+When a persistent store is configured, or the deployment is production, the system SHALL NOT keep conversations in process memory. While the store cannot be used, requests that need the conversation SHALL fail with a clear, temporary error, and the system SHALL use the store again once it recovers, without a restart. In-process memory is only for local runs and previews with no store configured.
+
+#### Scenario: Instance starts during an outage
+- **GIVEN** a server instance that started while the database was unreachable
+- **WHEN** the database recovers and a chat request arrives
+- **THEN** the request is served from the persistent store
+
+#### Scenario: Approving during an outage
+- **GIVEN** a draft email awaiting approval
+- **WHEN** the freelancer approves it while the store cannot be read
+- **THEN** no email is sent, they are told the chat and approvals are temporarily unavailable, and the draft is awaiting approval again once the store recovers
+
+#### Scenario: Store lost right after sending
+- **GIVEN** an approved email that was sent and logged just before the store became unreachable
+- **WHEN** the same draft reappears after recovery and is approved again
+- **THEN** the email is not sent a second time
+
+### Requirement: The invoice stays usable without its conversation
+While the conversation cannot be read, the system SHALL still show the invoice, its saved summary and its email log, SHALL say that the chat is unavailable, and SHALL NOT present the conversation as empty or report that nothing awaits approval.
+
+#### Scenario: Opening an invoice during an outage
+- **WHEN** the freelancer opens an invoice while the store cannot be read
+- **THEN** the invoice details, summary and email log are shown with a notice in the chat area
+
+### Requirement: Store health is reported
+The health endpoint SHALL report which store is in use. If the store cannot be used, or production has none configured, the status SHALL be degraded and the reason SHALL be given with no secrets in it.
 
 #### Scenario: Store missing in production
 - **GIVEN** a production deployment without a persistent store configured
 - **WHEN** the health endpoint is called
-- **THEN** it reports the in-memory store, the reason, and a degraded status
-
-#### Scenario: Store unreachable at startup
-- **GIVEN** a persistent store is configured but the database rejects the connection at startup
-- **WHEN** the health endpoint is called
-- **THEN** it reports the in-memory store and the connection error, with no secrets in the message
+- **THEN** it reports the store as unavailable, the reason, and a degraded status
 
 #### Scenario: Store healthy
 - **GIVEN** the persistent store is configured and reachable

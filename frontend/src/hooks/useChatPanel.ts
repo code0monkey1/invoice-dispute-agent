@@ -39,6 +39,7 @@ export function useChatPanel() {
     summary,
     summaryMetadata,
     hasHistory,
+    chatNotice,
     hasOutbound,
     fullHistoryVisible,
     fullHistoryLoading,
@@ -86,16 +87,18 @@ export function useChatPanel() {
     !hasSavedConversation
   )
 
-  const handleSend = () => {
-    if (!input.trim() || loading) return
-    sendMessage(input.trim())
+  const handleSend = async () => {
+    const text = input.trim()
+    if (!text || loading || chatNotice) return
     setInput('')
+    const sent = await sendMessage(text)
+    if (sent === false) setInput(current => current || text)
   }
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault()
-      handleSend()
+      void handleSend()
     }
   }
 
@@ -109,6 +112,7 @@ export function useChatPanel() {
   const draftWaiting = Boolean(interrupt)
   const showQuickActions = Boolean(agentState && !showFirstOpenActions && !settled)
   const quickActionsBusy = loading || draftWaiting
+  const chatPaused = Boolean(chatNotice)
   const atHighestLevel = (agentState?.escalation_level ?? 0) >= 3
 
   const quickActionClass = 'shrink-0 inline-flex items-center gap-1.5 rounded-full border border-gray-200 bg-white px-3 py-1.5 text-xs font-semibold text-gray-600 hover:border-coral/50 hover:bg-orange-50 hover:text-coral-text disabled:opacity-50 disabled:pointer-events-none transition-colors'
@@ -207,6 +211,8 @@ export function useChatPanel() {
     setConfirmingSettle,
     showQuickActions,
     quickActionsBusy,
+    chatNotice,
+    chatPaused,
     atHighestLevel,
     quickActionClass,
     handleCreateDeliveryDraft,

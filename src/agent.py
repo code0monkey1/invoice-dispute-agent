@@ -51,8 +51,8 @@ MODEL_TIMEOUT_SECONDS = 20
 
 model = init_chat_model(GROQ_MODEL, model_provider="groq", timeout=MODEL_TIMEOUT_SECONDS)
 
-# Each invoice's conversation: Postgres when DATABASE_URL works, memory otherwise
-# (checkpointer_status says which, and why; /api/health reports it).
+# Each invoice's conversation: Postgres when DATABASE_URL is set, memory for local runs
+# (checkpointer_status() says which, and whether it works; /api/health reports it).
 checkpointer, checkpointer_status = make_checkpointer(os.getenv("DATABASE_URL"))
 
 
