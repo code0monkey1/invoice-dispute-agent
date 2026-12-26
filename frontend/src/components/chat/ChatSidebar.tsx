@@ -1,6 +1,6 @@
 import { FileText, Shield, MessageSquare, ChevronUp, Pencil, Check, X, User } from 'lucide-react'
 import EscalationBadge from '../EscalationBadge'
-import { formatPromiseDate, shownAmounts } from '../format'
+import { formatPromiseDate, isPromiseMissed, shownAmounts } from '../format'
 import type { useChatPanel } from '../../hooks/useChatPanel'
 import { SettleConfirmation } from './SettleConfirmation'
 
@@ -47,6 +47,8 @@ export function ChatSidebar({ panel }: { panel: ReturnType<typeof useChatPanel> 
     saveDetails,
     saveSender,
   } = panel
+  const promiseMissed = agentState?.status === 'pending' && !!agentState.follow_up_date
+    && isPromiseMissed(agentState.follow_up_date, new Date())
   const settleConfirmation = <SettleConfirmation loading={loading} onConfirm={() => { setConfirmingSettle(null); settle() }} onCancel={() => setConfirmingSettle(null)} />
   return (
     <>
@@ -131,7 +133,9 @@ export function ChatSidebar({ panel }: { panel: ReturnType<typeof useChatPanel> 
                   ].map(([label, value]) => (
                     <div key={label} className="flex justify-between items-baseline">
                       <dt className="text-muted text-xs font-semibold uppercase tracking-wider">{label}</dt>
-                      <dd className="text-ink font-semibold text-right">{value}</dd>
+                      <dd className={`font-semibold text-right ${label === 'Promised by' && promiseMissed ? 'text-red' : 'text-ink'}`}>
+                        {value}{label === 'Promised by' && promiseMissed && ' (missed)'}
+                      </dd>
                     </div>
                   ))}
                 </dl>

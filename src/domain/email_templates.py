@@ -8,10 +8,14 @@ in tests/test_policy_golden.py.
 default_payment_terms (src.state.FreelancerContext in the app).
 """
 import re
+from datetime import date
 from typing import Protocol
 
+from src.domain.dates import long_date, utc_today
 from src.domain.invoice import compute_balance
+from src.domain.promises import days_past_promise
 
+# The drafts the model can ask for. The daily check's missed_promise_draft is separate.
 DRAFT_TOOLS = (
     "draft_invoice_delivery_email",
     "draft_polite_reminder",
@@ -109,6 +113,44 @@ def invoice_delivery_draft(state: dict, sender: Sender) -> str:
     return fill_draft_from_context(draft, state, sender)
 
 
+_DAYS_PAST_PROMISE = re.compile(r"That date passed \d+ days? ago")
+
+
+def _days_past_promise_text(days: int) -> str:
+    return f"That date passed {days} {'day' if days == 1 else 'days'} ago"
+
+
+def missed_promise_draft(state: dict, sender: Sender, today: date | None = None) -> str:
+    """Raises ValueError unless the promised date is over."""
+    days = days_past_promise(state.get("follow_up_date"), today or utc_today())
+    if days is None or days < 1:
+        raise ValueError("No missed promise to follow up on")
+    invoice_id = state.get("invoice_id", "N/A")
+    balance = compute_balance(state.get("invoice_amount", 0), state.get("amount_paid", 0))
+    promised = long_date(date.fromisoformat(state["follow_up_date"]))
+    return (
+        f"Subject: Payment Follow-up - Invoice #{invoice_id}\n\n"
+        f"Hi {state.get('client_name') or 'there'},\n\n"
+        f"You let me know that Invoice #{invoice_id} would be paid by {promised}. "
+        f"{_days_past_promise_text(days)}, and I haven't received the payment yet.\n\n"
+        f"The remaining balance is ${balance:,.2f}. Please send the payment as soon as you can, "
+        f"or reply with the date I can expect it.\n\n"
+        f"If you've already paid, thank you, and please disregard this message.\n\n"
+        f"Best regards,\n{sign_off(sender)}"
+    )
+
+
+def with_current_days_past_promise(draft: str, follow_up_date, today: date | None = None) -> str:
+    """Correct the day count in an approved follow-up: approval can come days after the draft was shown.
+
+    Only the template's own sentence is touched, so the owner's edits are kept.
+    """
+    days = days_past_promise(follow_up_date, today or utc_today())
+    if days is None or days < 1:
+        return draft
+    return _DAYS_PAST_PROMISE.sub(_days_past_promise_text(days), draft)
+
+
 def render_draft(tool_name: str, state: dict, sender: Sender, *, tool_result: bool = False) -> str:
     """The email *tool_name* drafts for this invoice state, or '' for a tool that drafts none.
 
@@ -130,6 +172,8 @@ def render_draft(tool_name: str, state: dict, sender: Sender, *, tool_result: bo
 
     if tool_name == "draft_invoice_delivery_email":
         return invoice_delivery_draft(state, sender)
+    if tool_name == "draft_missed_promise_followup":
+        return missed_promise_draft(state, sender)
     if tool_name == "draft_polite_reminder":
         return (
             f"Subject: Friendly Reminder - Invoice #{invoice_id} Payment\n\n"

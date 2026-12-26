@@ -70,7 +70,17 @@ describe('invoiceStatus', () => {
 
     it('calls out a promise whose date has passed', () => {
       const s = invoiceStatus(invoice({ status: 'pending', follow_up_date: '2026-10-20' }), today);
-      expect(s).toEqual({ kind: 'promised', label: 'Promise missed (Oct 20, 2026)' });
+      expect(s).toEqual({ kind: 'missed', label: 'Promise missed (Oct 20, 2026)' });
+    });
+
+    it('keeps the missed date next to a waiting draft or a fresh reply', () => {
+      const missed = { status: 'pending', follow_up_date: '2026-10-25' };
+      const draft = invoiceStatus(invoice({ ...missed, awaiting_approval: true, pending_action: 'draft_missed_promise_followup' }), today);
+      expect(draft).toEqual({
+        kind: 'you', label: 'Missed promise follow-up ready for you', missed: 'Promise missed (Oct 25, 2026)',
+      });
+      expect(invoiceStatus(invoice({ ...missed, last_communication_direction: 'inbound' }), today))
+        .toEqual({ kind: 'client', label: 'Client replied', missed: 'Promise missed (Oct 25, 2026)' });
     });
 
     it('works without a date', () => {

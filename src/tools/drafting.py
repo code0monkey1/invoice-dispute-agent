@@ -2,7 +2,7 @@
 shared wording preserves both the tool-result and approval-card contracts."""
 from langchain.tools import tool, ToolRuntime
 
-from src.domain.email_templates import invoice_delivery_draft, render_draft
+from src.domain.email_templates import invoice_delivery_draft, missed_promise_draft, render_draft
 
 
 @tool
@@ -33,3 +33,9 @@ def draft_formal_demand_letter(runtime: ToolRuntime) -> str:
 def draft_final_notice(runtime: ToolRuntime) -> str:
     """Draft a final notice before legal action. Use at escalation level 3."""
     return render_draft("draft_final_notice", runtime.state, runtime.context, tool_result=True)
+
+
+@tool
+def draft_missed_promise_followup(promised_date: str, runtime: ToolRuntime) -> str:
+    """Draft a follow-up email after the client missed the date they promised to pay by."""
+    return missed_promise_draft(runtime.state, runtime.context)

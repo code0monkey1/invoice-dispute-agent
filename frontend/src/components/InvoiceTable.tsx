@@ -14,8 +14,8 @@ const FILTERS: { id: Filter; label: string; match: (kind: InvoiceStatusKind) => 
   { id: 'all', label: 'All', match: () => true },
   { id: 'you', label: 'Waiting for you', match: (k) => k === 'you' },
   // A promised invoice is still being chased (there's a follow-up date); Promised narrows to just those.
-  { id: 'active', label: 'Being chased', match: (k) => k === 'agent' || k === 'client' || k === 'promised' },
-  { id: 'promised', label: 'Promised', match: (k) => k === 'promised' },
+  { id: 'active', label: 'Being chased', match: (k) => k === 'agent' || k === 'client' || k === 'promised' || k === 'missed' },
+  { id: 'promised', label: 'Promised', match: (k) => k === 'promised' || k === 'missed' },
   { id: 'paid', label: 'Settled', match: (k) => k === 'paid' },
 ]
 
@@ -24,6 +24,7 @@ const STATUS_STYLE: Record<InvoiceStatusKind, { dot: string; text: string }> = {
   client: { dot: 'bg-ink', text: 'text-ink font-semibold' },
   agent: { dot: 'bg-[#C9B8A6]', text: 'text-muted' },
   promised: { dot: 'bg-ink', text: 'text-ink font-semibold' },
+  missed: { dot: 'bg-red', text: 'text-red font-semibold' },
   paid: { dot: 'bg-green', text: 'text-green font-semibold' },
 }
 
@@ -121,6 +122,7 @@ export default function InvoiceTable({ invoices, onSettle }: InvoiceTableProps) 
                       <span className={`w-2 h-2 rounded-full ${style.dot}`} />
                       {status.label}
                     </p>
+                    {status.missed && <p className="sm:hidden mt-0.5 text-[14px] font-semibold text-red">{status.missed}</p>}
                   </td>
                   <td className="px-5 py-4 hidden md:table-cell text-[16px] text-body tabular-nums">{inv.invoice_id || inv.id}</td>
                   <td className="px-5 py-4 text-right">
@@ -140,6 +142,7 @@ export default function InvoiceTable({ invoices, onSettle }: InvoiceTableProps) 
                       <span className={`w-2 h-2 rounded-full shrink-0 ${style.dot}`} />
                       {status.label}
                     </span>
+                    {status.missed && <p className="mt-0.5 pl-4 text-[14px] font-semibold text-red">{status.missed}</p>}
                   </td>
                   {onSettle && (
                     <td className="px-3 py-4 text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>

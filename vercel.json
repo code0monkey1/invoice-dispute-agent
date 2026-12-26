@@ -27,6 +27,13 @@
       }
     }
   },
+  "schedules": {
+    "missed-promises": {
+      "root": ".",
+      "entrypoint": "jobs.missed_promises",
+      "runtime": "python"
+    }
+  },
   "rewrites": [
     { "source": "/api/(.*)", "destination": { "service": "backend" } },
     { "source": "/(docs|redoc|openapi.json)", "destination": { "service": "backend" } },

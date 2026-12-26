@@ -8,6 +8,7 @@ DRAFT_LABELS = {
     'draft_polite_reminder': 'Polite Reminder',
     'draft_formal_demand_letter': 'Formal Demand',
     'draft_final_notice': 'Final Notice',
+    'draft_missed_promise_followup': 'Missed Promise Follow-up',
 }
 _DRAFT_VERBS = 'draft|write|prepare|compose|create|generate|revise'
 

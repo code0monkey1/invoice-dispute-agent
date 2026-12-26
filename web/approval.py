@@ -13,7 +13,9 @@ from langgraph.types import Command
 from langsmith import traceable
 
 from src.domain.communication import sent_since, was_sent_recently
+from src.domain.email_templates import with_current_days_past_promise
 from src.domain.invoice import invoice_state
+from src.domain.promises import FOLLOW_UP_TOOL
 from src.observability.tracer import langsmith_config, note_run_outcome
 from src.ports import ConversationStoreUnavailable
 from web import presentation
@@ -228,6 +230,10 @@ class ApprovalFlow:
             # could run it with no email sent and no payment recorded.
             logger.exception("Could not read the pending action for invoice %s", invoice_id)
             raise HTTPException(status_code=503, detail=CHAT_UNAVAILABLE_DETAIL) from exc
+
+        if req.decision == "approve" and req.message and (pending_action or {}).get("name") == FOLLOW_UP_TOOL:
+            req = req.model_copy(update={
+                "message": with_current_days_past_promise(req.message, invoice.get("follow_up_date"))})
 
         level = pending_state.get("escalation_level", invoice.get("escalation_level"))
         with self._runs.traced("resume", invoice_id, context, request, level=level) as run:

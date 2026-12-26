@@ -3,18 +3,22 @@ import { formatPromiseDate, isPromiseMissed } from './format'
 
 // What the agent is doing with an invoice, in the user's terms. `you` is the
 // only kind that needs the user, and the dashboard colours it orange.
-// `promised` means the client agreed to pay by a date (status "pending").
-export type InvoiceStatusKind = 'you' | 'agent' | 'client' | 'promised' | 'paid'
+// `promised` means the client agreed to pay by a date (status "pending"), and
+// `missed` that the date has passed, which the dashboard colours red.
+export type InvoiceStatusKind = 'you' | 'agent' | 'client' | 'promised' | 'missed' | 'paid'
 
 export interface InvoiceStatus {
   kind: InvoiceStatusKind
   label: string
+  /** The missed promise, when something more pressing is the label. */
+  missed?: string
 }
 
 const DRAFT_LABELS: Record<string, string> = {
   draft_polite_reminder: 'Friendly reminder ready for you',
   draft_formal_demand_letter: 'Formal demand ready for you',
   draft_final_notice: 'Final notice ready for you',
+  draft_missed_promise_followup: 'Missed promise follow-up ready for you',
   draft_invoice_delivery_email: 'Invoice email ready for you',
   mark_invoice_paid: 'Payment update to confirm',
   record_partial_payment: 'Payment update to confirm',
@@ -25,11 +29,18 @@ const DRAFT_LABELS: Record<string, string> = {
 function promiseStatus(invoice: Invoice, today: Date): InvoiceStatus {
   const date = invoice.follow_up_date
   if (!date) return { kind: 'promised', label: 'Client promised to pay' }
-  if (isPromiseMissed(date, today)) return { kind: 'promised', label: `Promise missed (${formatPromiseDate(date)})` }
+  if (isPromiseMissed(date, today)) return { kind: 'missed', label: `Promise missed (${formatPromiseDate(date)})` }
   return { kind: 'promised', label: `Promised to pay by ${formatPromiseDate(date)}` }
 }
 
 export function invoiceStatus(invoice: Invoice, today: Date = new Date()): InvoiceStatus {
+  const status = currentStatus(invoice, today)
+  if (invoice.status !== 'pending' || status.kind === 'missed') return status
+  const promise = promiseStatus(invoice, today)
+  return promise.kind === 'missed' ? { ...status, missed: promise.label } : status
+}
+
+function currentStatus(invoice: Invoice, today: Date): InvoiceStatus {
   if (invoice.status === 'paid') return { kind: 'paid', label: 'Settled' }
 
   if (invoice.awaiting_approval) {

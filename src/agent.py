@@ -20,6 +20,7 @@ from src.tools.drafting import (
     draft_polite_reminder,
     draft_formal_demand_letter,
     draft_final_notice,
+    draft_missed_promise_followup,
 )
 from src.tools.invoice import check_invoice_status
 from src.tools.legal import lookup_small_claims_procedures, generate_court_filing_guide
@@ -39,6 +40,8 @@ ALL_TOOLS = [
     mark_invoice_pending,
     mark_invoice_paid,
     record_partial_payment,
+    # Proposed only by the daily check (src/usecases/missed_promises.py): no level offers it to the model.
+    draft_missed_promise_followup,
 ]
 
 # Groq retires models over time, so the model is configurable. The default

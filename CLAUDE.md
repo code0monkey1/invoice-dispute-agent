@@ -28,6 +28,8 @@ Vercel Services (`vercel.json`): `frontend` is served from the CDN, `backend` (`
 
 Conversation store: `DATABASE_URL` is Supabase's transaction pooler (6543), logged in as the `langgraph_checkpointer` role (never `postgres`). Create its tables with `python -m src.checkpoint_setup`, which also locks them down. Re-run it after upgrading `langgraph-checkpoint-postgres`: until then health reports `migrations_behind` and chats return 503 (the package is pinned to a minor version for this reason). Ship code that reads `DATABASE_URL` before adding the variable to Vercel. `/api/health` → `checkpointer` shows which store is live; `status: "degraded"` means it can't be used right now. Conversations never fall back to memory: calls raise `ConversationStoreUnavailable` (`src/ports.py`) and recover on their own. Never treat that error as an empty chat or as no pending approval.
 
+Daily job: `jobs/missed_promises.py` runs at 12:00 UTC through `schedules` in `vercel.json`, as a private service with no URL or secret. Vercel imports it at build time, so it imports the app inside the job. Schedules start active in production and inactive in previews.
+
 ## Architecture
 
 ### Backend boundaries
@@ -59,6 +61,8 @@ Backend architecture rules are enforced in `tests/test_architecture.py`, with an
 3. Draft tools produce email content → HITL interrupt for approval
 4. On approval → Gmail sends email, tracks thread ID on invoice
 5. Client replies arrive via the signed Resend webhook → stored as inbound communications → agent analysis
+
+Missed promise: one day after `follow_up_date`, the daily job (`src/usecases/missed_promises.py`) puts `draft_missed_promise_followup` up for approval, once per promised date. `agent_session.propose` writes the proposal into the chat just before the approval step, so no model runs and the model is never offered this tool. It skips an invoice that already has an approval waiting and retries the next day, for 30 days. The day count is corrected when the owner approves.
 
 ### Evals (`evals/`)
 Golden set in `evals/golden/level_{0..3}.yaml`. `harness.py` runs a case through the real API and graph, offline (fake DB, Gmail outbox, canned search). `checks.py` grades it from its traces: tool choice, approval invariant, tone rules, LLM judge. A `strict: true` case (every prompt-injection case) blocks on a single failure. Tier 1 (`tests/test_eval_invariants.py`) replays scripted runs on every test run. Tier 2 (`python -m evals.run`) uses the live model, writes `evals/results/latest.md`, and gates CI (`.github/workflows/evals.yml`). `python -m evals.promote` turns a bad trace into a case. When you change prompts or tools, run the live eval.

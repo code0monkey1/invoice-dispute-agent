@@ -388,6 +388,17 @@ def get_invoices_by_user(user_id: str) -> list[dict]:
     ) or []
 
 
+def get_promises_between(start: str, end: str) -> list[dict]:
+    """Every user's pending invoices promised for *start* or later and before *end* (YYYY-MM-DD), newest promise first."""
+    return _supabase_rest_request(
+        "GET",
+        "invoices",
+        query=[("select", "*"), ("status", "eq.pending"),
+               ("follow_up_date", f"gte.{start}"), ("follow_up_date", f"lt.{end}"),
+               ("order", "follow_up_date.desc")],
+    ) or []
+
+
 def update_invoice(invoice_id: str, *, only_if_unpaid: bool = False, **kwargs) -> Optional[dict]:
     """
     Update arbitrary columns on an invoice row.

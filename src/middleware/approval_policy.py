@@ -7,6 +7,7 @@ APPROVAL_REQUIRED = {
     "draft_invoice_delivery_email": True,
     "draft_formal_demand_letter": True,
     "draft_final_notice": True,
+    "draft_missed_promise_followup": True,
     "update_invoice_details": False,
     "check_invoice_status": False,
     "escalate_dispute": True,

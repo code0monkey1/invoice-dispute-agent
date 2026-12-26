@@ -142,6 +142,25 @@ describe('Dashboard', () => {
     expect(within(screen.getByRole('table')).getAllByText(/promised to pay by nov 15, 2099/i).length).toBeGreaterThan(0);
   });
 
+  it.each([
+    ['on its own', {}],
+    ['while a draft waits', { awaiting_approval: true, pending_action: 'draft_missed_promise_followup' }],
+    ['after a client reply', { last_communication_direction: 'inbound' as const }],
+  ])('shows a missed promise in red %s', (_name, extra) => {
+    state.invoices = [inv('INV-1', { status: 'pending', follow_up_date: '2026-01-15', ...extra })];
+    renderDashboard();
+    const labels = within(screen.getByRole('table')).getAllByText('Promise missed (Jan 15, 2026)');
+    expect(labels).toHaveLength(2); // desktop and mobile layouts
+    for (const label of labels) expect(label).toHaveClass('text-red');
+  });
+
+  it('keeps a missed promise under Being chased and Promised', () => {
+    state.invoices = [inv('INV-1', { status: 'pending', follow_up_date: '2026-01-15' })];
+    renderDashboard();
+    expect(screen.getByRole('button', { name: /^being chased 1/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^promised 1/i })).toBeInTheDocument();
+  });
+
   it('invites the user to start when there are no invoices', () => {
     renderDashboard();
     expect(screen.getByRole('heading', { name: /start with the invoice you already sent/i })).toBeInTheDocument();

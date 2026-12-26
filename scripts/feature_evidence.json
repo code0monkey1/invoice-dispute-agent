@@ -23,5 +23,10 @@
     "mode": "browser-video",
     "target": "e2e/escalation-approval.e2e.ts",
     "description": "A freelancer asked the agent to escalate an invoice. The invoice stayed at Friendly until they confirmed the card, then moved to Formal."
+  },
+  "missed-promise-follow-up": {
+    "mode": "browser-video",
+    "target": "e2e/missed-promise-follow-up.e2e.ts",
+    "description": "A client missed the date they promised to pay by. The dashboard showed the date in red, the daily check prepared one follow-up email saying how many days had passed, and it was sent only after the freelancer approved it."
   }
 }

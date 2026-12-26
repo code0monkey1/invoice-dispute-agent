@@ -22,3 +22,4 @@ httpx>=0.28.0
 pyyaml>=6.0
 langsmith>=0.14,<0.15
 langchain-core>=1.6.11
+vercel-schedules>=0.1.6,<0.2
