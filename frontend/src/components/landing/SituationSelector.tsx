@@ -25,7 +25,7 @@ export function SituationSelector() {
           Different late invoices need different pressure
         </h2>
         <p className="mt-4 text-[18px] leading-[1.6] text-muted">
-          Pick a situation to see the email the agent drafts. You choose the level, and approve every email.
+          Pick a situation to see the email the agent drafts.
         </p>
       </div>
 
@@ -47,15 +47,12 @@ export function SituationSelector() {
                   if (e.key === 'ArrowDown' || e.key === 'ArrowRight') { e.preventDefault(); select(i + 1) }
                   if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') { e.preventDefault(); select(i - 1) }
                 }}
-                className={`text-left rounded-xl border px-4 py-3.5 transition-colors ${
-                  selected ? `bg-white border-line shadow-card` : 'bg-transparent border-transparent hover:bg-white/60'
+                className={`text-left rounded-lg px-4 py-3 ${
+                  selected ? 'bg-ink text-white' : 'hover:bg-tint'
                 }`}
               >
-                <span className="flex items-center gap-2 text-[18px] font-semibold">
-                  <span className={`w-2.5 h-2.5 rounded-full ${item.solid}`} />
-                  {item.label}
-                </span>
-                <span className="mt-0.5 block text-[16px] text-muted">{item.pain}</span>
+                <span className="block text-[18px] font-semibold">{item.label}</span>
+                <span className={`mt-0.5 block text-[16px] ${selected ? 'text-on-dark' : 'text-body'}`}>{item.pain}</span>
               </button>
             )
           })}
@@ -66,21 +63,18 @@ export function SituationSelector() {
           id="situation-panel"
           aria-labelledby={`situation-tab-${active}`}
           key={active}
-          className="rounded-xl bg-white border border-line p-5 sm:p-7 animate-[runIn_.3s_ease-out] motion-reduce:animate-none"
+          className="overflow-hidden rounded-xl bg-white border border-line animate-[runIn_.3s_ease-out] motion-reduce:animate-none"
         >
-          <div className={`rounded-lg ${s.tint} px-4 py-3 flex flex-wrap items-center gap-x-3 gap-y-1`}>
-            <span className={`w-8 h-8 rounded-lg ${s.solid} text-white flex items-center justify-center`}>
-              <s.icon className="w-4 h-4" />
-            </span>
+          <div className={`${s.tint} px-5 py-3.5 flex flex-wrap items-center gap-x-3 gap-y-1`}>
             <span className="text-[18px] font-semibold">Level {s.level}: {s.name}</span>
             <span className="text-[16px] text-body">{s.when}</span>
           </div>
 
-          <div className="mt-5 grid lg:grid-cols-[1.4fr_1fr] gap-6">
-            <div className="rounded-lg border border-line bg-card">
-              <p className="px-4 pt-3 text-[14px] text-muted">To sam@clientco.com</p>
-              <p className="px-4 pt-0.5 text-[16px] font-semibold">{s.email.subject}</p>
-              <div className="font-serif px-4 pt-2 pb-4 text-[16px] leading-[1.6] space-y-1.5">
+          <div className="p-5 grid lg:grid-cols-[1.4fr_1fr] gap-6">
+            <div>
+              <p className="text-[14px] text-body">To sam@clientco.com</p>
+              <p className="text-[16px] font-semibold">{s.email.subject}</p>
+              <div className="font-serif pt-2 text-[16px] leading-[1.6] space-y-1.5">
                 {s.email.body.map((line) => <p key={line}>{line}</p>)}
               </div>
             </div>
@@ -89,9 +83,7 @@ export function SituationSelector() {
               <ul className="mt-3 space-y-2.5 text-[16px]">
                 {s.does.map(([Icon, text]) => (
                   <li key={text} className="flex items-center gap-2.5">
-                    <span className="w-8 h-8 shrink-0 rounded-lg bg-ink text-white flex items-center justify-center">
-                      <Icon className="w-4 h-4" />
-                    </span>
+                    <Icon className="w-[18px] h-[18px] shrink-0" />
                     {text}
                   </li>
                 ))}

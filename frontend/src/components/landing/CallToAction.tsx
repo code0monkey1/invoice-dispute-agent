@@ -1,5 +1,4 @@
 import { useState, useEffect } from 'react'
-import { Play } from 'lucide-react'
 import { GoogleIcon } from './GoogleIcon'
 import { demoButton, googleButton } from './styles'
 
@@ -14,7 +13,6 @@ export function CtaButtons({ onGoogle, onGuest }: CtaProps) {
   return (
     <div className="flex flex-col sm:flex-row sm:items-center gap-3">
       <button onClick={onGuest} className={`${demoButton} text-[16px] px-5 py-3.5`}>
-        <Play className="w-4 h-4" fill="currentColor" />
         Try the demo
       </button>
       <button onClick={onGoogle} className={`${googleButton} text-[16px] px-5 py-3.5`}>
@@ -49,7 +47,7 @@ export function StickyCta({ onGoogle, onGuest }: CtaProps) {
   return (
     <div
       aria-hidden={!visible}
-      className={`fixed bottom-4 inset-x-4 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 z-50 rounded-xl bg-white border border-line shadow-card p-2 sm:pl-5 flex items-center gap-3 sm:gap-6 transition-all duration-300 motion-reduce:transition-none ${
+      className={`fixed bottom-4 inset-x-4 sm:inset-x-auto sm:left-1/2 sm:-translate-x-1/2 z-50 rounded-xl bg-white border border-line shadow-card p-2 sm:pl-5 flex items-center gap-3 sm:gap-6 transition-[opacity,translate] duration-300 motion-reduce:transition-none ${
         visible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4 pointer-events-none'
       }`}
     >

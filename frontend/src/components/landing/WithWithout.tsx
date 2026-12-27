@@ -1,6 +1,3 @@
-import { Check, X } from 'lucide-react'
-
-
 // ─── With and without ────────────────────────────────────────────────────────
 
 const COMPARISON: [string, string, string][] = [
@@ -18,25 +15,26 @@ export function WithWithout() {
         Chasing an invoice, with and without InvoiceChaser
       </h2>
       <div className="mt-10 rounded-xl bg-white border border-line overflow-hidden">
-        <table className="w-full text-left text-[16px]">
-          <thead>
-            <tr className="border-b border-line text-[16px]">
-              <th scope="col" className="px-5 py-3.5 font-medium text-muted hidden md:table-cell w-[22%]">Task</th>
-              <th scope="col" className="px-5 py-3.5 font-medium text-muted">On your own</th>
-              <th scope="col" className="px-5 py-3.5 font-semibold bg-ink text-white">With InvoiceChaser</th>
+        {/* On phones each row becomes a small grid; explicit roles keep it a table for screen readers. */}
+        <table role="table" className="w-full text-left text-[16px]">
+          <thead role="rowgroup" className="max-sm:sr-only">
+            <tr role="row">
+              <th role="columnheader" scope="col" className="px-5 py-3.5 font-medium text-body w-[22%]">Task</th>
+              <th role="columnheader" scope="col" className="px-5 py-3.5 font-medium text-body">On your own</th>
+              <th role="columnheader" scope="col" className="px-5 py-3.5 font-semibold bg-ink text-white">With InvoiceChaser</th>
             </tr>
           </thead>
-          <tbody>
+          <tbody role="rowgroup">
             {COMPARISON.map(([task, without, withIt]) => (
-              <tr key={task} className="border-b last:border-b-0 border-line align-top">
-                <th scope="row" className="px-5 py-4 font-semibold hidden md:table-cell">{task}</th>
-                <td className="px-5 py-4 text-muted">
-                  <span className="md:hidden block text-[14px] font-semibold text-ink mb-0.5">{task}</span>
-                  <span className="flex gap-2"><X className="w-4 h-4 mt-1 shrink-0 text-red" />{without}</span>
+              <tr role="row" key={task} className="border-t border-line align-top max-sm:grid max-sm:grid-cols-2 max-sm:first:border-t-0">
+                <th role="rowheader" scope="row" className="px-5 pt-4 sm:pb-4 font-semibold max-sm:col-span-2">{task}</th>
+                <td role="cell" className="px-5 pt-2 pb-4 sm:pt-4 text-body">
+                  <span aria-hidden="true" className="sm:hidden block text-[14px] text-muted">On your own</span>
+                  {without}
                 </td>
-                <td className="px-5 py-4 bg-card">
-                  <span className="md:hidden block text-[14px] mb-0.5">&nbsp;</span>
-                  <span className="flex gap-2 font-medium"><Check className="w-4 h-4 mt-1 shrink-0 text-green" strokeWidth={2.5} />{withIt}</span>
+                <td role="cell" className="px-5 pt-2 pb-4 sm:pt-4 bg-card font-medium">
+                  <span aria-hidden="true" className="sm:hidden block text-[14px] font-normal text-muted">With InvoiceChaser</span>
+                  {withIt}
                 </td>
               </tr>
             ))}

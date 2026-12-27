@@ -26,6 +26,11 @@
   --color-amber: #A35E00;
   --color-amber-bg: #FDF1DE;
   --color-on-coral: #FFFFFF;
+  /* Landing page only, not in the Paper file: the visitor's own steps in the
+     example run, and body text on dark panels. */
+  --color-you: #FFE9DF;
+  --color-you-line: #FFCFB8;
+  --color-on-dark: #D1D5DB;
 
   /* Paper's spacing, radius and small text sizes equal Tailwind's defaults.
      Its larger text sizes (lg 20, xl 28, 2xl 52) differ from them and are
@@ -171,6 +176,10 @@ body {
   outline: 2px solid var(--color-ink);
   outline-offset: 2px;
 }
+/* The ink outline disappears against ink, so dark panels use a white one. */
+.on-dark :focus-visible {
+  outline-color: white;
+}
 button:disabled,
 [aria-disabled="true"] {
   cursor: not-allowed;
@@ -188,8 +197,4 @@ button:disabled,
 @keyframes runIn {
   from { opacity: 0; transform: translateY(6px); }
   to { opacity: 1; transform: translateY(0); }
-}
-@keyframes lpFill {
-  from { width: 0; }
-  to { width: 100%; }
 }
