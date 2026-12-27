@@ -61,7 +61,7 @@ export function Faq() {
               {question}
               <Plus className="w-5 h-5 shrink-0 text-muted transition-transform group-open:rotate-45 motion-reduce:transition-none" />
             </summary>
-            <p className="pb-5 -mt-1 text-[16px] leading-[1.6] text-muted max-w-[62ch]">{answer}</p>
+            <p className="pb-5 -mt-1 text-[16px] leading-[1.6] text-body max-w-[62ch]">{answer}</p>
           </details>
         ))}
       </div>

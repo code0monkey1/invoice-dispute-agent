@@ -8,7 +8,7 @@ const AGENT_JOBS: [LucideIcon, string][] = [
   [FileText, 'Reads your PDF or DOCX invoice'],
   [Clock, 'Works out how overdue it is'],
   [PenLine, 'Drafts each follow-up in the right tone'],
-  [Inbox, 'Reads replies and flags disputes'],
+  [Inbox, 'Reads replies to its emails and flags disputes'],
   [FileDown, 'Creates invoice PDFs from three templates'],
   [Scale, 'Suggests when to get firmer'],
   [ListChecks, "Finds small-claims rules for your client's location"],
@@ -22,33 +22,29 @@ export function WhoDoesWhat() {
       <h2 className="text-[34px] sm:text-[44px] font-bold leading-[1.08] tracking-[-0.02em] max-w-[16ch]">
         The agent does the chasing. You keep the final say.
       </h2>
-      <div className="mt-10 grid lg:grid-cols-[1.6fr_1fr] gap-4 items-start">
+      <div className="mt-10 grid lg:grid-cols-[1.6fr_1fr] gap-4">
         <div className="rounded-xl bg-white border border-line p-6 sm:p-8">
-          <h3 className="text-[20px] font-semibold flex items-center gap-2.5">
-            <span className="w-2.5 h-2.5 rounded-full bg-ink" />
+          <h3 className="text-[20px] font-semibold">
             The agent
           </h3>
           <ul className="mt-5 grid sm:grid-cols-2 gap-x-8 gap-y-4 text-[16px] leading-[1.4]">
             {AGENT_JOBS.map(([Icon, text]) => (
-              <li key={text} className="flex items-center gap-3">
-                <span className="w-9 h-9 shrink-0 rounded-lg bg-ink text-white flex items-center justify-center">
-                  <Icon className="w-[18px] h-[18px]" />
-                </span>
+              <li key={text} className="flex gap-3">
+                <Icon className="w-5 h-5 mt-0.5 shrink-0" />
                 {text}
               </li>
             ))}
           </ul>
         </div>
         <div className="rounded-xl bg-coral text-ink p-6 sm:p-8">
-          <h3 className="text-[20px] font-semibold flex items-center gap-2.5">
-            <span className="w-2.5 h-2.5 rounded-sm bg-ink" />
+          <h3 className="text-[20px] font-semibold">
             You
           </h3>
           <p className="mt-5 text-[28px] sm:text-[32px] font-bold leading-[1.15] tracking-[-0.01em]">
-            Add the invoice. Approve each email.
+            Add the invoice. Choose the tone. Approve each email.
           </p>
           <p className="mt-3 text-[16px] leading-[1.5]">
-            Edit or reject any draft. Nothing sends without your click.
+            Edit or reject any draft.
           </p>
         </div>
       </div>
