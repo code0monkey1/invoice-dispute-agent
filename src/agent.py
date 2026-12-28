@@ -11,6 +11,7 @@ from src.checkpointer import make_checkpointer
 from src.state import InvoiceDisputeState, FreelancerContext
 from src.middleware.dynamic_tools import dynamic_tool_middleware, enforce_tool_gate
 from src.middleware.dynamic_prompts import escalation_prompt
+from src.middleware.placeholders import fill_answer_placeholders
 from src.middleware.promise_dates import settle_promise_dates
 from src.middleware.tracing import tracing_middleware
 
@@ -90,6 +91,7 @@ def build_agent(model, checkpointer):
                 interrupt_on=APPROVAL_REQUIRED,
                 description_prefix="APPROVAL REQUIRED: Review this draft before sending",
             ),
+            fill_answer_placeholders,
             # Listed after HITL so it runs before it: the card shows the settled date.
             settle_promise_dates,
             # Listed after HITL so its after_model runs first: refused calls never reach approval.

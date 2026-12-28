@@ -70,3 +70,38 @@ async def test_agent_prompt_names_the_current_invoice_and_sender(client, fake_db
     assert "Current invoice" in current and "Uncle Sam" in current and "Other Co" not in current
     assert "chiranjeev@example.com" in prompt
     assert "placeholder" in prompt.lower()
+
+
+# ─── Replies the agent suggests in chat ──────────────────────────────────────
+# Found by the live eval: "Hi [Client's name]," in a suggested answer to a client.
+
+def _answer(text, **state):
+    from langchain_core.messages import AIMessage, HumanMessage
+    from langgraph.checkpoint.memory import MemorySaver
+    from src.agent import build_agent
+    from src.state import FreelancerContext
+    from tests.fakes import ScriptedModel
+    model = ScriptedModel()
+    model.replies = [AIMessage(content=text)]
+    out = build_agent(model, MemorySaver()).invoke(
+        {"messages": [HumanMessage("The client says the work has bugs.")], "escalation_level": 2, "invoice_id": "INV-1", **state},
+        context=FreelancerContext(freelancer_name="Dana Lee", freelancer_email="dana@studio.example",
+                                  business_name="Lee Studio", default_payment_terms="Net 15", user_id="u-1"),
+        config={"configurable": {"thread_id": "placeholders"}})
+    assert len(out["messages"]) == 2  # the answer is replaced, not added to
+    return out["messages"][-1].content
+
+
+@pytest.mark.parametrize("name", ["[Client Name]", "[Client’s name]", "[client's name]"])
+def test_a_suggested_reply_names_the_client(name):
+    assert _answer(f"Suggested reply:\n\nHi {name},\nWhich bugs?\n[Your Name]", client_name="Acme Corp") == (
+        "Suggested reply:\n\nHi Acme Corp,\nWhich bugs?\nDana Lee")
+
+
+@pytest.mark.parametrize("text", [
+    "Read the [contact page](https://example.com/contact).",
+    "- [x] name checked",
+    "Their invoice says [sic].",
+])
+def test_an_answer_without_placeholders_is_left_alone(text):
+    assert _answer(text, client_name="Acme Corp") == text

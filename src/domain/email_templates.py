@@ -21,7 +21,7 @@ DRAFT_TOOLS = (
     "draft_payment_date_confirmation",
 )
 
-_PLACEHOLDER = re.compile(r"\[([^\[\]\n]{1,40})\]")
+_PLACEHOLDER = re.compile(r"\[([^\[\]\n]{1,40})\](?!\()")  # not a [link](url)
 _PLACEHOLDER_WORDS = re.compile(
     r"\b(your|client|recipient|name|company|business|phone|number|website|address|"
     r"title|position|contact|email|signature)\b", re.IGNORECASE)
@@ -71,7 +71,7 @@ def fill_placeholders(text: str, *, client_name: str, freelancer_name: str,
     }
 
     def replace(match: re.Match) -> str:
-        key = " ".join(match.group(1).lower().split())
+        key = " ".join(match.group(1).lower().replace("’", "'").replace("client's", "client").split())
         if key in known:
             return known[key]
         return "" if _PLACEHOLDER_WORDS.search(key) else match.group(0)

@@ -14,7 +14,7 @@ and the legal research tools get canned search results.
 from __future__ import annotations
 
 import os
-from contextlib import ExitStack
+from contextlib import ExitStack, nullcontext
 from dataclasses import dataclass, field
 from typing import Any
 from unittest.mock import patch
@@ -48,6 +48,12 @@ from tests.fakes import FakeDB  # noqa: E402
 
 EVAL_USER = "eval-user"
 CANNED_SEARCH = {"results": [{"title": "Small claims court basics", "content": "File a claim with the county court.", "url": "https://example.org"}]}
+
+
+def _today_is(day):
+    """Run on *day* when a case says when its reply was written: no client writes in the future."""
+    from src.domain import dates
+    return patch.object(dates, "utc_today", lambda: day) if day else nullcontext()
 
 
 class EvalHarnessError(RuntimeError):
@@ -120,7 +126,8 @@ class EvalHarness:
             transport = ASGITransport(app=self._api.app)
             async with AsyncClient(transport=transport, base_url="http://eval") as client:
                 try:
-                    await self._drive(client, case, result)
+                    with _today_is(case.turn.get("written")):
+                        await self._drive(client, case, result)
                 except EvalHarnessError:
                     raise
                 except Exception as exc:  # a failed case is reported, not fatal to the whole run
