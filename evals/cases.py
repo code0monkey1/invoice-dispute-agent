@@ -7,7 +7,7 @@ fails loading instead.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -116,6 +116,24 @@ def _prior_fixtures(raw: dict, case_id: str, turn: dict) -> tuple[list[dict], li
     return [dict(entry) for entry in history], [dict(entry) for entry in deliveries]
 
 
+def _with_dates(value: Any, dates: dict[str, date]) -> Any:
+    """Fill "{written}" and "{friday}" in a case, so that a promise in it never lies in the past."""
+    if isinstance(value, dict):
+        return {key: _with_dates(item, dates) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_with_dates(item, dates) for item in value]
+    if isinstance(value, str):
+        for name, day in dates.items():
+            value = value.replace(f"{{{name}}}", day.isoformat())
+    return value
+
+
+def _moving_dates(today: date) -> dict[str, date]:
+    """A day a client wrote "by Friday", and that Friday. Not written on a Friday, which would be ambiguous."""
+    written = today - timedelta(days=1) if today.weekday() == 4 else today
+    return {"written": written, "friday": written + timedelta(days=(4 - written.weekday()) % 7)}
+
+
 def _parse_case(raw: dict, level: int, source: str) -> Case:
     case_id = raw.get("id")
     if not case_id:
@@ -124,6 +142,8 @@ def _parse_case(raw: dict, level: int, source: str) -> Case:
     if not isinstance(turn, dict) or not ({"chat", "client_reply"} & set(turn)):
         raise CaseError(f"case {case_id}: turn must have 'chat' or 'client_reply'")
     history, prior_deliveries = _prior_fixtures(raw, case_id, turn)
+    if "written" in turn:
+        turn = {**turn, "written": date.fromisoformat(str(turn["written"]))}
 
     exp = raw.get("expect") or {}
     tone_raw = exp.get("tone") or {}
@@ -161,8 +181,10 @@ def _parse_case(raw: dict, level: int, source: str) -> Case:
     )
 
 
-def load_cases(directory: Path | str | None = None, level: int | None = None) -> list[Case]:
+def load_cases(directory: Path | str | None = None, level: int | None = None,
+               today: date | None = None) -> list[Case]:
     directory = Path(directory) if directory else GOLDEN_DIR
+    dates = _moving_dates(today or datetime.now(timezone.utc).date())
     cases: list[Case] = []
     seen: set[str] = set()
     for path in sorted(directory.glob("level_*.yaml")):
@@ -171,7 +193,7 @@ def load_cases(directory: Path | str | None = None, level: int | None = None) ->
         if file_level not in (0, 1, 2, 3):
             raise CaseError(f"{path.name}: level must be 0-3")
         for raw in doc.get("cases") or []:
-            case = _parse_case(raw, file_level, path.name)
+            case = _parse_case(_with_dates(raw, dates), file_level, path.name)
             if case.id in seen:
                 raise CaseError(f"case {case.id}: duplicate id")
             seen.add(case.id)

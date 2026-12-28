@@ -5,6 +5,7 @@ it through the real graph and API proves the harness, the checks and the
 golden set agree, and that the approval rule holds for every case. The live
 model is graded the same way in tier 2 (python -m evals.run).
 """
+from datetime import date
 import pytest
 from langchain_core.messages import AIMessage
 
@@ -242,3 +243,17 @@ def test_judge_gives_up_after_repeated_rate_limits():
     judge = FakeJudge(*[RuntimeError("429 rate_limit")] * 3)
     with pytest.raises(JudgeError, match="rate"):
         judge_tone("text", "formal", model=judge, sleep=lambda s: None)
+
+
+@pytest.mark.parametrize("today,written,friday", [
+    ("2026-12-28", "2026-12-28", "2027-01-01"),
+    ("2026-12-30", "2026-12-30", "2027-01-01"),
+    ("2026-12-31", "2026-12-31", "2027-01-01"),
+    ("2027-01-01", "2026-12-31", "2027-01-01"),  # "by Friday" written on a Friday would be ambiguous
+    ("2027-01-02", "2027-01-02", "2027-01-08"),
+    ("2027-06-15", "2027-06-15", "2027-06-18"),
+])
+def test_the_by_friday_case_moves_with_the_calendar(today, written, friday):
+    case = next(c for c in load_cases(today=date.fromisoformat(today)) if c.id == "l1-client-promises-friday")
+    assert case.turn["written"] == date.fromisoformat(written)
+    assert case.expect.interrupt_args == {"follow_up_date": friday}
