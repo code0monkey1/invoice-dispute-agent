@@ -112,6 +112,15 @@ def test_line_breaks_around_a_pasted_secret_are_ignored(services, monkeypatch):
     assert services.backup.requests[0].auth == "Bearer backup-token"
 
 
+@pytest.mark.parametrize("options,limit", [({}, 4096), ({"max_tokens": 2000}, 2000)])
+def test_the_backup_is_told_how_long_a_reply_may_be(services, options, limit):
+    """Its own default of 256 tokens, reasoning included, cuts replies short."""
+    services.groq.replies = [QUOTA]
+    models.ask_model(MODEL, lambda model: model.invoke("hi"), **options)
+    assert services.backup.requests[0].body["max_tokens"] == limit
+    assert "max_completion_tokens" not in services.backup.requests[0].body
+
+
 def test_the_backup_is_not_used_while_groq_works(services):
     services.groq.replies = [answer("from groq")]
     assert ask() == "from groq"

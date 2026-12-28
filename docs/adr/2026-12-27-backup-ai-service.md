@@ -27,9 +27,10 @@ Limits checked on 2026-12-27.
 
 ## Consequences
 
-- By estimate, Cloudflare's free allowance covers about three full evals a day. Past it, calls fail instead of costing money.
+- Cloudflare's free allowance covers about two full evals a day. Past it, calls fail instead of costing money.
 - Client details reach a second company when the backup answers. Cloudflare says it doesn't train on them.
 - With a backup, the app switches at once instead of retrying Groq.
 - The server package grows by about 17 MB (`langchain-openai`).
 - The summary eval's judge has no backup, because that model would use most of the free allowance.
-- Not yet proven: tool calls on the real Cloudflare service. So far only a stand-in has been tested.
+- Workers AI stops a reply after 256 tokens unless told otherwise, so every call sends a limit (4,096 by default).
+- One full agent eval on Cloudflare uses about 4,000 of the 10,000 free neurons a day.
