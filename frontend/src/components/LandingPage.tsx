@@ -8,6 +8,7 @@ import { InvoiceGenerator } from './landing/InvoiceGenerator'
 import { SituationSelector } from './landing/SituationSelector'
 import { WithWithout } from './landing/WithWithout'
 import { HowItWorksBand } from './landing/HowItWorksBand'
+import { Testimonials } from './landing/Testimonials'
 import { Faq } from './landing/Faq'
 import { GuestModal } from './landing/GuestModal'
 import { AgentRun } from './landing/AgentRun'
@@ -98,6 +99,7 @@ export default function LandingPage() {
         <InvoiceGenerator onTry={cta.onGuest} />
         <SituationSelector />
         <WithWithout />
+        <Testimonials />
         <Faq />
 
         <section id="final-cta" className="max-w-[1180px] mx-auto px-4 sm:px-8 pb-16">

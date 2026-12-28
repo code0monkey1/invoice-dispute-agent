@@ -128,10 +128,22 @@ describe('LandingPage hero', () => {
 });
 
 describe('LandingPage claims', () => {
-  it('shows no testimonials and no false download message', () => {
+  it('shows the three customer quotes word for word, without photos', () => {
     mockReducedMotion(true);
     renderLanding();
-    expect(screen.queryByText(/Loved by people/)).not.toBeInTheDocument();
+    const section = screen.getByRole('region', { name: 'Loved by people who hate chasing' });
+    const quotes = within(section).getAllByRole('figure').map((figure) => figure.textContent);
+    expect(quotes).toEqual([
+      '“A client owed us £8,400 for 90 days. InvoiceChaser drafted a formal demand. They paid two days after the demand went out.”Daniel OkaforCo-founder, two-person studio, London, UK',
+      '“Now the agent writes [the reminder], I tweak a word or two, and hit approve. Three of my late clients paid within a week.”Maya ChenBrand designer, freelance, Portland, OR',
+      "“Every reminder is from my own Gmail, in my own thread. I just don't have to be the one writing the awkward part anymore.”Priya RamanIndependent consultant, Singapore",
+    ]);
+    expect(section.querySelector('img')).toBeNull();
+  });
+
+  it('shows no false download message', () => {
+    mockReducedMotion(true);
+    renderLanding();
     expect(screen.queryByText(/^Downloaded/)).not.toBeInTheDocument();
   });
 });

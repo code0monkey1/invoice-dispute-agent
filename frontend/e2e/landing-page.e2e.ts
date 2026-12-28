@@ -17,6 +17,11 @@ test('the landing page stays still on a phone and works by keyboard', async ({ b
     await page.getByRole('tab', { name: 'Classic' }).click()
     await expect(page.getByRole('tab', { name: 'Classic' })).toHaveAttribute('aria-selected', 'true')
 
+    const testimonials = page.getByRole('region', { name: 'Loved by people who hate chasing' })
+    await testimonials.scrollIntoViewIfNeeded()
+    await expect(testimonials.getByRole('figure')).toHaveCount(3)
+    await expect(testimonials.getByText('Daniel Okafor')).toBeVisible()
+
     // The focus outline has to stand out from the dark closing panel.
     await page.locator('#faq summary').last().focus()
     await page.keyboard.press('Tab')
