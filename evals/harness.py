@@ -78,6 +78,7 @@ class EvalHarness:
         self._stack = ExitStack()
         self.db = FakeDB()
         self.outbox: list[dict] = []
+        self.backup: Any = None  # the agent's backup model (src/models.py); scripted runs have none
 
     async def __aenter__(self) -> "EvalHarness":
         import api.index as api_index
@@ -116,7 +117,7 @@ class EvalHarness:
         self.outbox.clear()
         self._api.RATE_LIMITS.clear()
         result = CaseRun(case_id=case.id)
-        with patch.object(self._api.deps, "agent", build_agent(model, MemorySaver())):
+        with patch.object(self._api.deps, "agent", build_agent(model, MemorySaver(), self.backup)):
             transport = ASGITransport(app=self._api.app)
             async with AsyncClient(transport=transport, base_url="http://eval") as client:
                 try:

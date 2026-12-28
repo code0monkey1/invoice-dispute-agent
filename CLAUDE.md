@@ -70,8 +70,9 @@ For recorded merge evidence, see [Feature evidence](docs/feature-evidence.md).
 
 ## External Services
 - **Groq API** (LLM — configurable with `GROQ_MODEL`, default `openai/gpt-oss-120b`)
+- **Cloudflare Workers AI** (optional backup, same models: `src/models.py` switches only when Groq is unavailable. Make model calls through `ask_model`, so they get the backup too)
 - **Tavily API** (web search for legal procedures)
 - **Google OAuth + Gmail API** (auth + email send/read/watch)
 
 ## Environment
-Copy `.env.example` to `.env`. Required keys: `GROQ_API_KEY`, `TAVILY_API_KEY`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`, `SECRET_KEY`, `SUPABASE_URL`, `SUPABASE_KEY`. Optional: `DATABASE_URL` (conversation store, see Deployment; leave empty locally, and tests force memory), `LANGSMITH_TRACING` + `LANGSMITH_API_KEY` + `LANGSMITH_AGENT_ID`/`LANGSMITH_AGENT_ENVIRONMENT` (or `LANGSMITH_PROJECT`, never both) (LangSmith alongside the built-in tracer; runs labelled by `langsmith_config`; tests and evals force it off), `EVAL_JUDGE_MODEL` (eval judge, default `openai/gpt-oss-20b`), `RESEND_API_KEY` + `RESEND_INBOUND_DOMAIN` + `RESEND_WEBHOOK_SECRET` (for verified inbound replies), `CORS_ALLOW_ORIGINS` (comma-separated origins for cross-origin dev).
+Copy `.env.example` to `.env`. Required keys: `GROQ_API_KEY`, `TAVILY_API_KEY`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REDIRECT_URI`, `SECRET_KEY`, `SUPABASE_URL`, `SUPABASE_KEY`. Optional: `DATABASE_URL` (conversation store, see Deployment; leave empty locally, and tests force memory), `LANGSMITH_TRACING` + `LANGSMITH_API_KEY` + `LANGSMITH_AGENT_ID`/`LANGSMITH_AGENT_ENVIRONMENT` (or `LANGSMITH_PROJECT`, never both) (LangSmith alongside the built-in tracer; runs labelled by `langsmith_config`; tests and evals force it off), `CLOUDFLARE_ACCOUNT_ID` + `CLOUDFLARE_AI_TOKEN` (backup AI service, both or neither), `EVAL_JUDGE_MODEL` (eval judge, default `openai/gpt-oss-20b`), `RESEND_API_KEY` + `RESEND_INBOUND_DOMAIN` + `RESEND_WEBHOOK_SECRET` (for verified inbound replies), `CORS_ALLOW_ORIGINS` (comma-separated origins for cross-origin dev).

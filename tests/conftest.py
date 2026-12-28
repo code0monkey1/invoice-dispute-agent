@@ -21,6 +21,8 @@ os.environ["LANGSMITH_TRACING"] = "false"
 # Nor to a real conversation store: the agent keeps checkpoints in memory.
 # (tests/test_checkpointer_postgres.py opts in with TEST_DATABASE_URL.)
 os.environ["DATABASE_URL"] = ""
+# Nor to the backup AI service (tests/test_backup_model.py sets its own fake one).
+os.environ["CLOUDFLARE_ACCOUNT_ID"] = os.environ["CLOUDFLARE_AI_TOKEN"] = ""
 os.environ.setdefault("GROQ_API_KEY", "test")
 os.environ.setdefault("TAVILY_API_KEY", "test")
 os.environ.setdefault("GOOGLE_CLIENT_ID", "test")
