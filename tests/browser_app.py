@@ -15,11 +15,12 @@ OWNER = {"id": "browser-owner", "email": "dana@example.test", "name": "Dana Lee"
 
 
 class ReminderModel(ScriptedModel):
-    """Drafts a friendly reminder for every owner message, and never calls a real model."""
+    """Proposes to escalate when asked, drafts a reminder for any other owner message. Never calls a real model."""
 
     def _generate(self, messages, stop=None, run_manager=None, **kwargs):
         asked = isinstance(messages[-1], HumanMessage)
-        reply = tool_call("draft_polite_reminder") if asked else AIMessage(content="Done.")
+        tool = "escalate_dispute" if "escalate" in str(messages[-1].content).lower() else "draft_polite_reminder"
+        reply = tool_call(tool) if asked else AIMessage(content="Done.")
         return ChatResult(generations=[ChatGeneration(message=reply)])
 
 

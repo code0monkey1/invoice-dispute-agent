@@ -292,6 +292,8 @@ async def test_email_regressions_replay_actual_api_cards_and_approval_boundary(c
     (".github/workflows/evals.yml", "true", "true"),
     ("src/services/conversation_summary.py", "false", "true"),
     ("frontend/src/components/DraftApproval.tsx", "false", "false"),
+    ("src/models.py", "true", "true"),
+    ("src/adapters/cloudflare_ai.py", "true", "false"),
 ])
 def test_routing_and_delivery_changes_require_the_agent_golden_gate(tmp_path, monkeypatch, changed_path, agent, summary):
     import os

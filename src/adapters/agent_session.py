@@ -11,6 +11,10 @@ class PendingInterrupt:
 
     action: dict
     state: dict
+    # Actions waiting behind this one. The graph now allows only one at a time;
+    # conversations saved before that rule can still hold more.
+    hidden_actions: int = 0
+    drafted_at: str | None = None  # when the action started waiting for approval
 
 
 @dataclass(frozen=True)
@@ -70,7 +74,8 @@ class LangGraphAgentSession:
                     continue
                 actions = value.get("action_requests") or []
                 if actions and isinstance(actions[0], dict):
-                    return PendingInterrupt(action=actions[0], state=state)
+                    return PendingInterrupt(action=actions[0], state=state, hidden_actions=len(actions) - 1,
+                                            drafted_at=getattr(snapshot, "created_at", None))
         return None
 
     @staticmethod

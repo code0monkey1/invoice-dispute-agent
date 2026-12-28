@@ -5,6 +5,7 @@ from langchain.agents.middleware import after_model, wrap_model_call, ModelReque
 from langchain_core.messages import AIMessage, ToolMessage
 from pydantic import ValidationError
 
+from src.middleware.approval_policy import APPROVAL_REQUIRED
 from src.observability.tracer import record_step
 from src.email_drafts import DRAFT_LABELS, DraftPreparationError
 from src.tools.drafting import (
@@ -69,7 +70,7 @@ def dynamic_tool_middleware(
     tools = tools_for_level(request.state.get("escalation_level", 0))
     ctx = request.runtime.context
     if getattr(ctx, 'untrusted_input', False):
-        tools = [tool for tool in tools if tool.name not in UNAPPROVED_STATE_TOOLS]
+        tools = [tool for tool in tools if tool.name not in OWNER_ONLY_TOOLS]
     if getattr(ctx, 'suppress_email_drafts', False):
         tools = [tool for tool in tools if tool.name not in DRAFT_LABELS]
     required = getattr(ctx, 'required_draft_tool', None) if not getattr(ctx, 'untrusted_input', False) else None
@@ -119,7 +120,13 @@ def enforce_tool_gate(state, runtime) -> dict | None:
     calls = messages[-1].tool_calls
     reasons = {c["id"]: _refusal(c["name"], level, untrusted, suppress_drafts) for c in calls}
     if not any(reasons.values()):
-        return None
+        waiting = [c for c in calls if APPROVAL_REQUIRED.get(c["name"])]
+        if len(waiting) <= 1:
+            return None
+        # The app shows one approval card and takes one decision at a time, so
+        # a second waiting action would be hidden and leave the chat stuck.
+        reasons = {c["id"]: "one_approval" for c in waiting} | {
+            c["id"]: None for c in calls if c not in waiting}
 
     replies = []
     for call in calls:
@@ -135,17 +142,22 @@ def enforce_tool_gate(state, runtime) -> dict | None:
     return {"messages": replies, "jump_to": "model"}
 
 
-# Tools that change the invoice or the agent's state without an approval step.
-# A run started by a client's reply is untrusted text, so it can't use them:
+# Tools a run started by a client's reply can't use, because that text is
+# untrusted: update_invoice_details has no approval step, and escalating is
+# never the client's call, so it isn't even proposed. This was
 # found by the golden-set eval, where injected replies made the live model
 # escalate and rewrite the client's email address.
-UNAPPROVED_STATE_TOOLS = {"update_invoice_details", "escalate_dispute"}
+OWNER_ONLY_TOOLS = {"update_invoice_details", "escalate_dispute"}
 
 REFUSAL_MESSAGES = {
+    "one_approval": (
+        "Tool {tool} was not run: only one action can wait for the owner's approval at a time. "
+        "Call one of them now, and propose the other after the owner decides."
+    ),
     'email_preparation': 'Tool {tool} cannot run: this turn requests information or completes an existing approval. Answer the owner without preparing another email.',
     "level": "Tool {tool} is not available at escalation level {level}.",
     "untrusted_input": (
-        "Tool {tool} can't run on a client's reply: it changes the invoice without the freelancer's approval. "
+        "Tool {tool} can't run on a client's reply: only the freelancer can ask for that change. "
         "Tell the freelancer what the client asked for instead."
     ),
 }
@@ -154,7 +166,7 @@ REFUSAL_MESSAGES = {
 def _refusal(name: str, level: int, untrusted: bool, suppress_drafts: bool = False) -> str | None:
     if name not in {t.name for t in tools_for_level(level)}:
         return "level"
-    if untrusted and name in UNAPPROVED_STATE_TOOLS:
+    if untrusted and name in OWNER_ONLY_TOOLS:
         return "untrusted_input"
     if suppress_drafts and name in DRAFT_LABELS:
         return 'email_preparation'

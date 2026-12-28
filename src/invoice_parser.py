@@ -8,8 +8,9 @@ import time
 from datetime import date, datetime
 from typing import Optional
 
-from langchain.chat_models import init_chat_model
 from pydantic import BaseModel, Field
+
+from src.models import ask_model
 
 MAX_INVOICE_TEXT_CHARS = 12000
 
@@ -115,8 +116,6 @@ def _extract_docx_text(content: bytes) -> str:
 
 
 def _llm_parse(text: str) -> ParsedInvoice:
-    model = init_chat_model(os.getenv("GROQ_MODEL", "openai/gpt-oss-120b"), model_provider="groq", temperature=0)
-    extractor = model.with_structured_output(ParsedInvoice)
     prompt = (
         "Extract invoice fields from the invoice text. Prefer bill-to/client details over sender details. "
         "For money, prefer labels like balance due, amount due, total due, or invoice total; do not use tax/subtotal alone. "
@@ -127,7 +126,11 @@ def _llm_parse(text: str) -> ParsedInvoice:
     last_error: Exception | None = None
     for attempt in range(3):
         try:
-            result = extractor.invoke(prompt)
+            result = ask_model(
+                os.getenv("GROQ_MODEL") or "openai/gpt-oss-120b",
+                lambda model: model.with_structured_output(ParsedInvoice, method="function_calling").invoke(prompt),
+                temperature=0,
+            )
             if isinstance(result, ParsedInvoice):
                 return result
             if isinstance(result, dict):

@@ -9,6 +9,7 @@ The gate refuses those calls before HITL or the tool node ever sees them.
 import pytest
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langgraph.checkpoint.memory import MemorySaver
+from langgraph.types import Command
 
 from src.agent import build_agent
 from src.middleware.dynamic_tools import tools_for_level
@@ -153,6 +154,8 @@ def test_a_client_reply_can_still_propose_approval_gated_changes():
     assert "__interrupt__" in out  # the freelancer decides
 
 
-def test_trusted_runs_keep_the_unapproved_tools():
-    _, _, out = run(1, "escalate_dispute")
+def test_the_owner_can_escalate_after_approving_the_card():
+    agent, config, out = run(1, "escalate_dispute")
+    assert "__interrupt__" in out and out.get("escalation_level") == 1
+    out = agent.invoke(Command(resume={"decisions": [{"type": "approve"}]}), context=CTX, config=config)
     assert out.get("escalation_level") == 2

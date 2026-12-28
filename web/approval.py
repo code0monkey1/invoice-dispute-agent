@@ -12,11 +12,12 @@ from fastapi import HTTPException
 from langgraph.types import Command
 from langsmith import traceable
 
-from src.domain.communication import was_sent_recently
+from src.domain.communication import sent_since, was_sent_recently
 from src.domain.invoice import invoice_state
 from src.observability.tracer import langsmith_config, note_run_outcome
+from src.ports import ConversationStoreUnavailable
 from web import presentation
-from web.app import AI_UNAVAILABLE_DETAIL
+from web.app import AI_UNAVAILABLE_DETAIL, CHAT_UNAVAILABLE_DETAIL
 from web.presentation import (
     EMAIL_DRAFT_TOOLS,
     EMAIL_LOG_LABELS,
@@ -135,6 +136,7 @@ class ApprovalFlow:
         tool_args: dict,
         agent_state: dict,
         edited_draft: str | None,
+        drafted_at: str | None = None,
     ) -> tuple[str, dict | None, str | None, str | None]:
         """Send an approved draft and immediately record successful delivery."""
         invoice_data = self._deps.db.get_invoice(invoice_id) or {}
@@ -154,7 +156,8 @@ class ApprovalFlow:
             return "demo", None, subject, draft
         if not self._deps.gmail_tokens(user["id"]):
             return "gmail_not_connected", None, subject, draft
-        if self.already_sent_recently(invoice_id, subject, body):
+        last = self._deps.db.get_last_outbound_delivery(invoice_id, EMAIL_LOG_LABELS.get(tool_name, tool_name))
+        if sent_since(last, drafted_at) or self.already_sent_recently(invoice_id, subject, body):
             return "already_sent", None, subject, draft
 
         gmail_thread_id = invoice_data.get("gmail_thread_id")
@@ -205,16 +208,26 @@ class ApprovalFlow:
         context = self._contexts.for_invoice(invoice_id, user)
         pending_action = None
         pending_state: dict = {}
+        hidden_actions = 0
+        drafted_at = None
         try:
             read = self._deps.agent_session.read_before_sync(invoice_id, invoice_state(invoice))
             if read.pending is not None:
                 pending_action = read.pending.action
                 pending_state = read.pending.state
+                hidden_actions = read.pending.hidden_actions
+                drafted_at = read.pending.drafted_at
+            if isinstance(read.sync_error, ConversationStoreUnavailable):
+                raise read.sync_error
             if read.sync_error is not None:
                 logger.error("Failed to sync agent state for invoice %s: %s", invoice_id, read.sync_error)
-        except Exception:
+        except ConversationStoreUnavailable:
+            raise
+        except Exception as exc:
+            # Without the saved action there is nothing to approve: resuming anyway
+            # could run it with no email sent and no payment recorded.
             logger.exception("Could not read the pending action for invoice %s", invoice_id)
-            self._invoices.sync_session(invoice_id)
+            raise HTTPException(status_code=503, detail=CHAT_UNAVAILABLE_DETAIL) from exc
 
         level = pending_state.get("escalation_level", invoice.get("escalation_level"))
         with self._runs.traced("resume", invoice_id, context, request, level=level) as run:
@@ -232,11 +245,14 @@ class ApprovalFlow:
                 pending_action,
                 pending_state,
                 run,
+                hidden_actions,
+                drafted_at,
             )
             return trim_action_response(result, before, include_history)
 
     @traceable(name="human_decision", process_inputs=resume_trace_inputs)
-    def resume_run(self, invoice_id, req, user, context, config, pending_action, pending_state, run):
+    def resume_run(self, invoice_id, req, user, context, config, pending_action, pending_state, run,
+                   hidden_actions: int = 0, drafted_at: str | None = None):
         email_result = None
         email_status = None
         approved_tool_name = None
@@ -256,6 +272,7 @@ class ApprovalFlow:
                         approved_args,
                         pending_state,
                         req.message,
+                        drafted_at,
                     )
                 except Exception:
                     logger.exception(
@@ -284,13 +301,30 @@ class ApprovalFlow:
         else:
             decisions = [{"type": "reject", "message": req.message or "Please revise."}]
 
+        # The owner saw and decided only the first action; never approve one they didn't see.
+        decisions += [
+            {"type": "reject", "message": "Not run: the owner hasn't seen this action. Propose it again on its own."}
+        ] * hidden_actions
+
         email_went_out = email_status in EMAIL_SENT_STATUSES
         if req.decision == "approve" and approved_tool_name in EMAIL_DRAFT_TOOLS:
             context.suppress_email_drafts = True
+        resume: dict = {"resume": {"decisions": decisions}}
+        if req.decision == "approve" and approved_tool_name:
+            # Saved with the resume, not after it: a later state write would
+            # wipe the next approval card if the run stops at one.
+            resume["update"] = {"communication_history": [
+                *(pending_state.get("communication_history") or []),
+                {
+                    "type": EMAIL_LOG_LABELS.get(approved_tool_name, approved_tool_name),
+                    "content": approved_subject or "Email approved",
+                    "timestamp": datetime.now(timezone.utc).isoformat(),
+                },
+            ]}
         try:
             response = self._deps.agent_session.invoke(
                 invoice_id,
-                Command(resume={"decisions": decisions}),
+                Command(**resume),
                 context=context,
                 config=langsmith_config(config, run, decision=req.decision),
             )
@@ -309,6 +343,8 @@ class ApprovalFlow:
                     email_result,
                     extra_note="The assistant couldn't finish updating this chat. Refresh in a moment.",
                 )
+            if isinstance(exc, ConversationStoreUnavailable):
+                raise
             error_msg = str(exc)
             if "rate_limit" in error_msg.lower() or "429" in error_msg:
                 raise HTTPException(
@@ -318,7 +354,7 @@ class ApprovalFlow:
             raise HTTPException(status_code=503, detail=AI_UNAVAILABLE_DETAIL)
 
         try:
-            self._record_outcome(invoice_id, req.decision, approved_tool_name, approved_subject, response)
+            self._record_outcome(invoice_id, req.decision, approved_tool_name, response)
         except Exception:
             if not email_went_out:
                 raise
@@ -332,25 +368,22 @@ class ApprovalFlow:
         }
         return with_email_status(result, approved_tool_name, email_status, email_result)
 
-    def _record_outcome(self, invoice_id, decision, approved_tool_name, approved_subject, response) -> None:
+    def _record_outcome(self, invoice_id, decision, approved_tool_name, response) -> None:
+        if decision == "approve" and approved_tool_name == "escalate_dispute":
+            # First, so the saved invoice read below already has the approved level.
+            self._invoices.set_escalation_level(invoice_id, response.get("escalation_level"))
         if decision == "approve":
             persisted_state = self._approvals.apply_outcome(invoice_id, response, approved_tool_name)
             if persisted_state:
                 changes = {key: value for key, value in persisted_state.items() if response.get(key) != value}
                 if changes:
-                    self._deps.agent_session.update_state(invoice_id, changes)
+                    if not response.get("__interrupt__"):  # the write would wipe the waiting card
+                        try:
+                            self._deps.agent_session.update_state(invoice_id, changes)
+                        except ConversationStoreUnavailable:
+                            # The outcome is saved on the invoice; the next message syncs it.
+                            logger.exception("Could not sync agent state for invoice %s", invoice_id)
                     response.update(changes)
-
-        if decision == "approve" and approved_tool_name:
-            entry = {
-                "type": EMAIL_LOG_LABELS.get(approved_tool_name, approved_tool_name),
-                "content": approved_subject or "Email approved",
-                "timestamp": datetime.now(timezone.utc).isoformat(),
-            }
-            history = response.get("communication_history", [])
-            history.append(entry)
-            self._deps.agent_session.update_state(invoice_id, {"communication_history": history})
-            response["communication_history"] = history
 
         self._invoices.set_escalation_level(invoice_id, response.get("escalation_level"))
 

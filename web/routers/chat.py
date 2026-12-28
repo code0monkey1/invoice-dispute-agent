@@ -16,6 +16,7 @@ from src.domain.invoice import escalation_name, invoice_state as invoice_state_f
 from src.email_drafts import DRAFT_LABELS, DraftPreparationError, is_email_information, resolve_email_request
 from src.middleware.dynamic_tools import tools_for_level
 from src.observability.tracer import langsmith_config, note_run_outcome
+from src.ports import ConversationStoreUnavailable
 from web import presentation
 from web.app import AI_UNAVAILABLE_DETAIL
 from web.identity import Caller
@@ -106,6 +107,8 @@ def create_chat_router(*, deps, runs, contexts, invoices, caller_dependency):
         config = deps.agent_session.thread_config(inv_id)
         try:
             snapshot = deps.agent_session.get_state(inv_id)
+        except ConversationStoreUnavailable:
+            raise
         except Exception:
             raise HTTPException(status_code=503, detail=AI_UNAVAILABLE_DETAIL)
         intent = resolve_email_request(req.message, (getattr(snapshot, 'values', None) or {}).get('messages', []))
@@ -157,6 +160,8 @@ def create_chat_router(*, deps, runs, contexts, invoices, caller_dependency):
                     config=langsmith_config(config, run),
                 )
                 note_run_outcome(run, response)
+        except ConversationStoreUnavailable:
+            raise
         except Exception as e:
             if isinstance(e, DraftPreparationError) or (context.required_draft_tool and 'tool_use_failed' in str(e)):
                 raise HTTPException(status_code=503, detail='Could not prepare the email review card. Please try again.')
@@ -195,6 +200,8 @@ def create_chat_router(*, deps, runs, contexts, invoices, caller_dependency):
         if new_level is None:
             raise HTTPException(status_code=400, detail="This invoice is already at the highest level (Legal).")
         level_name = escalation_name(new_level)
+        # Raises if the chat can't be read, before anything changes: the draft that follows needs it.
+        deps.agent_session.get_state(invoice_id)
 
         invoices.set_escalation_level(invoice_id, new_level)
         config = deps.agent_session.thread_config(invoice_id)
