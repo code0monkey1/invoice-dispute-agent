@@ -68,6 +68,8 @@ Golden set in `evals/golden/level_{0..3}.yaml`. `harness.py` runs a case through
 
 For recorded merge evidence, see [Feature evidence](docs/feature-evidence.md).
 
+Record each change's design decision in `docs/adr/`, named by date and topic, such as `2026-12-26-payment-evidence.md`: context, decision, alternatives considered, consequences.
+
 ## External Services
 - **Groq API** (LLM — configurable with `GROQ_MODEL`, default `openai/gpt-oss-120b`)
 - **Tavily API** (web search for legal procedures)
