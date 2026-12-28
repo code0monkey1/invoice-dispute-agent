@@ -15,11 +15,14 @@ OWNER = {"id": "browser-owner", "email": "dana@example.test", "name": "Dana Lee"
 
 
 class ReminderModel(ScriptedModel):
-    """Proposes to escalate when asked, drafts a reminder for any other owner message. Never calls a real model."""
+    """Proposes to escalate when asked, drafts a reminder for any other owner message,
+    and to record a payment when a client reply reaches it. Never calls a real model."""
 
     def _generate(self, messages, stop=None, run_manager=None, **kwargs):
         asked = isinstance(messages[-1], HumanMessage)
-        tool = "escalate_dispute" if "escalate" in str(messages[-1].content).lower() else "draft_polite_reminder"
+        text = str(messages[-1].content)
+        tool = ("mark_invoice_paid" if text.startswith("[INCOMING CLIENT REPLY]")
+                else "escalate_dispute" if "escalate" in text.lower() else "draft_polite_reminder")
         reply = tool_call(tool) if asked else AIMessage(content="Done.")
         return ChatResult(generations=[ChatGeneration(message=reply)])
 
@@ -36,7 +39,7 @@ def main() -> None:
         SECRET_KEY="browser-test-secret-do-not-use-in-production",
     )
 
-    from api.index import app, deps
+    from api.index import app, deps, handle_client_reply
     from src.agent import build_agent
     from src.services import conversation_summary
 
@@ -45,6 +48,16 @@ def main() -> None:
     deps.agent = build_agent(ReminderModel(), MemorySaver())
     deps.gmail_tokens = lambda user_id: ("access", "refresh")
     deps.send_email = lambda *args, **kwargs: {"id": "browser-message", "threadId": "browser-thread"}
+
+    # The live check is a model call; here a reply that says "paid" makes the draft outdated.
+    deps.review_reply = lambda payload: "PAID" if "paid" in payload["client_reply"]["body"].lower() else "KEEP"
+
+    @app.post("/test/client-reply")
+    def client_reply(body: dict) -> dict:
+        """What the signed webhook does once it has verified the sender."""
+        invoice = store.invoices[body["invoice_id"]]
+        handle_client_reply(invoice, invoice["client_email"], "Re: Invoice", body["text"])
+        return {}
 
     def request(method, table, query=None, payload=None, prefer=None, **_):
         return store.handle(method, [table], query=query, payload=payload, prefer=prefer)

@@ -42,6 +42,25 @@ interface Props {
 
 const LEVEL_NAMES: Record<number, string> = { 1: 'Friendly', 2: 'Formal', 3: 'Legal' }
 
+/** Client replies the assistant hadn't read when it prepared this. The owner decides whether it changes anything. */
+function ClientReplies({ replies }: { replies: Interrupt['client_replies'] }) {
+  if (replies === undefined || replies?.length === 0) return null
+  return (
+    <aside aria-label="Client replies" className="px-5 py-3 border-b border-line bg-amber-bg">
+      <p className="text-xs font-bold text-amber uppercase tracking-wider">
+        {replies === null ? 'Client replies' : 'The client replied. This does not take it into account'}
+      </p>
+      {replies === null ? (
+        <p className="mt-2 text-xs text-amber">We couldn't check for new client replies. Look at the communication log before you decide.</p>
+      ) : replies.map((reply, index) => (
+        <blockquote key={index} className="mt-2 border-l-2 border-amber pl-3 text-sm text-ink whitespace-pre-wrap break-words max-h-40 overflow-y-auto">
+          {reply.text || '(empty message)'}
+        </blockquote>
+      ))}
+    </aside>
+  )
+}
+
 /** Parse a draft email string into editable sections. */
 function parseDraft(raw: string) {
   let subject = ''
@@ -180,6 +199,7 @@ export default function DraftApproval({ interrupt, onApprove, onReject, loading,
               <p className="text-xs font-medium">{confirmAction.label}</p>
             </div>
           </div>
+          <ClientReplies replies={interrupt.client_replies} />
           <div className="px-5 py-4">
             <p className="text-sm text-body">{confirmAction.description}</p>
             {level && nextLevel && (
@@ -239,6 +259,8 @@ export default function DraftApproval({ interrupt, onApprove, onReject, loading,
             {level ? (<><dt className="text-muted">Tone</dt><dd className="text-ink">{LEVEL_NAMES[level] ?? 'Friendly'}</dd></>) : null}
           </dl>
         )}
+
+        <ClientReplies replies={interrupt.client_replies} />
 
         {interrupt.notes && interrupt.notes.length > 0 && (
           <aside aria-label="Before sending" className="px-5 py-3 border-b border-line bg-amber-bg">

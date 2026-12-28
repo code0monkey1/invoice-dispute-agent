@@ -669,6 +669,16 @@ def get_last_outbound_delivery(invoice_id: str, kind: str) -> Optional[dict]:
     return rows[0] if rows else None
 
 
+def get_recent_client_replies(invoice_id: str, limit: int = 5) -> list[dict]:
+    """The newest replies from the verified client, oldest first."""
+    rows = _supabase_rest_request('GET', 'communication_history', query=[
+        ('invoice_id', f'eq.{invoice_id}'), ('type', 'eq.client_reply'),
+        ('select', 'id,subject,content,timestamp'),
+        ('order', 'timestamp.desc,id.desc'), ('limit', str(limit)),
+    ], timeout=SUMMARY_STORE_TIMEOUT_SECONDS) or []
+    return rows[::-1]
+
+
 def get_summary_communications(invoice_id: str) -> list[dict]:
     """Read every retained record, beyond PostgREST's per-request row limit."""
     rows = []

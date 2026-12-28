@@ -18,6 +18,7 @@ from src.observability.tracer import langsmith_config, note_run_outcome
 from src.ports import ConversationStoreUnavailable
 from web import presentation
 from web.app import AI_UNAVAILABLE_DETAIL, CHAT_UNAVAILABLE_DETAIL
+from web.client_replies import unread_messages
 from web.presentation import (
     EMAIL_DRAFT_TOOLS,
     EMAIL_LOG_LABELS,
@@ -32,6 +33,8 @@ from web.presentation import (
 )
 
 logger = logging.getLogger("invoicechaser")
+
+ACTION_REPLACED_DETAIL = "This is no longer waiting for your approval, so your decision wasn't used. The page now shows the latest."
 
 
 def resume_trace_inputs(inputs: dict) -> dict:
@@ -90,6 +93,7 @@ class ApprovalFlow:
             context,
             invoice,
             last_delivery=self._deps.db.get_last_outbound_delivery,
+            client_replies=self._deps.db.get_recent_client_replies,
         )
 
     def extract_interrupt(self, response, context, invoice):
@@ -98,6 +102,7 @@ class ApprovalFlow:
             context,
             invoice,
             last_delivery=self._deps.db.get_last_outbound_delivery,
+            client_replies=self._deps.db.get_recent_client_replies,
         )
 
     def _build_attachment(self, invoice: dict | None) -> dict | None:
@@ -202,6 +207,13 @@ class ApprovalFlow:
         if invoice.get("status") == "paid":
             raise HTTPException(status_code=400, detail="This invoice is settled, so nothing will be sent.")
 
+        if req.action_id:
+            # The owner may be looking at an older card: their decision must not land on what
+            # replaced it. Checked before the sync below, which can empty the new card.
+            waiting = self._deps.agent_session.pending(invoice_id)
+            if waiting is None or waiting.id != req.action_id:
+                raise HTTPException(status_code=409, detail=ACTION_REPLACED_DETAIL)
+
         config = self._deps.agent_session.thread_config(invoice_id)
         before = self._runs.prior_message_count(invoice_id, include_history)
         user = caller.user()
@@ -295,7 +307,10 @@ class ApprovalFlow:
         if req.decision == "approve":
             decisions = [{"type": "approve"}]
         elif req.decision == "reject":
-            decisions = [{"type": "reject", "message": req.message or "Please revise."}]
+            # The next draft must take in a client reply that came while this one waited.
+            replies = unread_messages(self._deps.db, invoice_id, pending_state.get("messages") or [])
+            feedback = "\n\n".join([req.message or "Please revise.", *(reply.content for reply in replies)])
+            decisions = [{"type": "reject", "message": feedback}]
         elif req.decision == "edit" and req.edited_action:
             decisions = [{"type": "edit", "edited_action": req.edited_action}]
         else:

@@ -32,6 +32,7 @@ def create_conversations_router(
         return {"state": view.state, "interrupt": interrupt,
                 "has_history": view.has_history, "has_outbound": view.has_outbound,
                 "communication_log": view.communication_log,
+                "draft_notice": view.draft_notice,
                 "chat_notice": None if view.chat_available else CHAT_UNAVAILABLE_NOTICE}
 
     @router.get("/api/invoices/{invoice_id}/summary")

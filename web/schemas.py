@@ -28,6 +28,7 @@ class InvoiceUploadMetadata(InvoiceCreateRequest):
 
 class ResumeRequest(BaseModel):
     decision: str  # "approve", "reject", "edit"
+    action_id: Optional[str] = None  # the card's id; refused if something else is waiting by now
     message: Optional[str] = None
     edited_action: Optional[dict] = None
 

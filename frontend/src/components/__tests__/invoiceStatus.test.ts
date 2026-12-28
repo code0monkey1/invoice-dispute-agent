@@ -33,6 +33,10 @@ describe('invoiceStatus', () => {
     expect(s).toEqual({ kind: 'you', label: 'Draft ready for you' });
   });
 
+  it('still says the client replied after a draft was withdrawn', () => {
+    expect(invoiceStatus(invoice({ last_communication_direction: 'internal' })).label).toBe('Client replied');
+  });
+
   it('reports paid invoices as paid even if a draft was pending', () => {
     const s = invoiceStatus(invoice({ status: 'paid', awaiting_approval: true }));
     expect(s.kind).toBe('paid');

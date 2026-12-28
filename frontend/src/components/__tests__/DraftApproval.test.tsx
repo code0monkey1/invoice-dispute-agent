@@ -151,3 +151,21 @@ describe('DraftApproval escalation', () => {
     expect(onReject).toHaveBeenCalledOnce()
   })
 })
+
+describe('DraftApproval client replies', () => {
+  const reply = { subject: 'Re: invoice', text: 'We will <b>look into it</b>.', timestamp: '2026-12-26 07:00:00' };
+
+  it.each(['draft_polite_reminder', 'mark_invoice_paid'])('shows a reply that %s was prepared without', (tool) => {
+    render(<DraftApproval interrupt={{ ...interrupt, tool, client_replies: [reply] }} onApprove={vi.fn()} onReject={vi.fn()} loading={false} />);
+    const region = screen.getByRole('complementary', { name: 'Client replies' });
+    expect(region).toHaveTextContent('The client replied. This does not take it into account');
+    expect(region).toHaveTextContent('We will <b>look into it</b>.');  // shown as text, never as markup
+  });
+
+  it('says when replies could not be checked, and nothing when there are none', () => {
+    const { rerender } = render(<DraftApproval interrupt={{ ...interrupt, client_replies: null }} onApprove={vi.fn()} onReject={vi.fn()} loading={false} />);
+    expect(screen.getByRole('complementary', { name: 'Client replies' })).toHaveTextContent("couldn't check");
+    rerender(<DraftApproval interrupt={{ ...interrupt, client_replies: [] }} onApprove={vi.fn()} onReject={vi.fn()} loading={false} />);
+    expect(screen.queryByRole('complementary', { name: 'Client replies' })).toBeNull();
+  });
+});

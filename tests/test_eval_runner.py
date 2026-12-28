@@ -241,10 +241,10 @@ def test_required_ci_eval_gates_fail_closed(classification, relevant, evaluation
     from pathlib import Path
     import yaml
     workflow=yaml.safe_load((Path(__file__).parents[1]/'.github/workflows/evals.yml').read_text())
-    for gate in ['golden-set','summary-golden-set']:
+    for gate, step in [('golden-set', 0), ('golden-set', 1), ('summary-golden-set', 0)]:
         job=workflow['jobs'][gate]
         assert job['if'] == 'always()'
-        run=job['steps'][0]['run']
+        run=job['steps'][step]['run']
         result=subprocess.run(['bash','-e'],input=run,text=True,capture_output=True,
             env=dict(os.environ,CLASSIFICATION=classification,RELEVANT=relevant,EVALUATION=evaluation))
         assert result.returncode == expected, result.stdout

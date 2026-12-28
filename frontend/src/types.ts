@@ -58,6 +58,16 @@ export interface Interrupt {
   description: string;
   /** Read-only delivery context, excluded from the email draft. */
   notes?: string[];
+  /** Names this one waiting action, so a decision can't land on what replaced it. */
+  id?: string | null;
+  /** Replies this was prepared without. null: they couldn't be checked. */
+  client_replies?: ClientReply[] | null;
+}
+
+export interface ClientReply {
+  subject: string;
+  text: string;
+  timestamp?: string | null;
 }
 
 export interface AgentState {
@@ -88,6 +98,8 @@ export interface ConversationSummary extends SummaryMetadata {
   has_history: boolean;
   has_outbound: boolean;
   chat_notice?: string | null;
+  /** Set when a waiting draft was withdrawn because the client replied. */
+  draft_notice?: string | null;
   communication_log?: CommLogEntry[];
   invoice_id: string;
   summary: string | null;
@@ -110,6 +122,8 @@ export interface ChatResponse {
   communication_log?: CommLogEntry[];
   /** Set while the chat and any waiting approval can't be read; the rest of the page still works. */
   chat_notice?: string | null;
+  /** Set when a waiting draft was withdrawn because the client replied. */
+  draft_notice?: string | null;
 }
 
 export interface InvoiceCreateResponse {
@@ -205,7 +219,7 @@ export interface GenerateInvoiceRequest {
 
 // Agent traces (GET /api/invoices/{id}/traces). Text in payloads is redacted server-side.
 export type TraceStepType =
-  | 'model_call' | 'tool_call' | 'gate_blocked' | 'interrupt' | 'human_decision' | 'email_send'
+  | 'model_call' | 'tool_call' | 'gate_blocked' | 'interrupt' | 'human_decision' | 'email_send' | 'reply_review'
 
 export interface TraceStep {
   seq: number

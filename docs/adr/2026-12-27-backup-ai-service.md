@@ -11,7 +11,7 @@ Groq's free plan allows 100 requests a day for each model. One full run of the a
 
 - When Groq is out of quota, unreachable, too slow or refuses the account, the same model on Cloudflare Workers AI answers instead (`src/models.py`, `src/adapters/cloudflare_ai.py`).
 - A bad request or a bad answer does not switch, so real faults still show.
-- The agent, invoice reader, summaries, evals and tone judge all use it. Tools, prompts and approvals are the same on both services.
+- The agent, invoice reader, summaries, outdated-draft check, evals and tone judge all use it. Tools, prompts and approvals are the same on both services.
 - It is off unless `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_AI_TOKEN` are both set.
 - The eval scorecard says how many agent calls the backup answered, and `python -m evals.run --backup-only` tests the agent on it alone.
 

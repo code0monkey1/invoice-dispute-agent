@@ -11,6 +11,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from src.domain.invoice import invoice_state
+from src.domain.reply_review import current_withdrawal
 from src.ports import AgentSession, CommunicationLog, ConversationStoreUnavailable, ConversationSummaries
 
 logger = logging.getLogger("invoicechaser")
@@ -33,6 +34,7 @@ class Overview:
     has_outbound: bool
     communication_log: list[dict]  # recent emails, headers only
     chat_available: bool = True    # False: the chat and any waiting approval can't be read right now
+    draft_notice: str | None = None  # a waiting action was withdrawn because the client replied
 
 
 def _settled(invoice: dict) -> bool:
@@ -82,6 +84,7 @@ class ConversationUseCases:
             has_outbound=log["has_outbound"],
             communication_log=log["entries"],
             chat_available=chat_available,
+            draft_notice=None if _settled(invoice) else current_withdrawal(log["entries"]),
         )
 
     def communications(self, invoice_id: str) -> list[dict]:

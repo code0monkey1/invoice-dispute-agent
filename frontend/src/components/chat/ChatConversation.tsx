@@ -49,6 +49,7 @@ export function ChatConversation({ panel }: { panel: ReturnType<typeof useChatPa
     showQuickActions,
     quickActionsBusy,
     chatNotice,
+    draftNotice,
     chatPaused,
     atHighestLevel,
     quickActionClass,
@@ -191,6 +192,12 @@ export function ChatConversation({ panel }: { panel: ReturnType<typeof useChatPa
             </section>
           )}
           </div>
+          {draftNotice && (
+            <div role="status" className="mx-5 my-3 flex items-start gap-2.5 px-4 py-3 rounded-xl text-sm bg-amber-bg text-amber">
+              <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" aria-hidden />
+              <p className="font-semibold">{draftNotice}</p>
+            </div>
+          )}
           {interrupt && (
             <DraftApproval
               interrupt={interrupt}

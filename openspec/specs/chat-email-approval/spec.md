@@ -125,3 +125,20 @@ Release checks SHALL exercise explicit and contextual email requests, including 
 #### Scenario: Isolated approval test
 - **WHEN** automated regression tests approve a prepared card
 - **THEN** only a fake email outbox receives the approved content and no real Gmail client is constructed
+
+### Requirement: A client reply withdraws a waiting action only when it makes it outdated
+When a verified client reply arrives while an action waits for approval, the action SHALL be withdrawn only if the reply makes it outdated, such as a payment claim, a new payment date, a dispute or an unanswered request. When the reply changes nothing, is unclear, or cannot be compared, the same action SHALL stay waiting and its card SHALL show the reply. A reply SHALL NOT approve, edit or send anything. A decision made on a replaced card SHALL be refused.
+
+#### Scenario: The client says they paid
+- **GIVEN** a reminder is waiting for approval
+- **WHEN** the client replies that the invoice is paid
+- **THEN** the reminder is withdrawn unsent and the invoice page says why
+
+#### Scenario: The reply changes nothing
+- **GIVEN** a reminder is waiting for approval
+- **WHEN** the client replies "thanks, got it", or an automatic reply arrives
+- **THEN** the same reminder is still waiting, with the reply shown on its card
+
+#### Scenario: The owner approves a card that was replaced
+- **WHEN** the owner approves an action that a client reply has already replaced
+- **THEN** nothing runs or is sent, and the page shows what is waiting now

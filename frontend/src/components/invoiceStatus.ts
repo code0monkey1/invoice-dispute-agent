@@ -40,7 +40,8 @@ export function invoiceStatus(invoice: Invoice, today: Date = new Date()): Invoi
   const history = invoice.communication_history ?? []
   const last = history[history.length - 1]
   const lastDirection = invoice.last_communication_direction ?? last?.direction
-  if (lastDirection === 'inbound') return { kind: 'client', label: 'Client replied' }
+  // An internal note on an unpaid invoice follows a client reply: it says a draft was withdrawn.
+  if (lastDirection === 'inbound' || lastDirection === 'internal') return { kind: 'client', label: 'Client replied' }
   if (invoice.status === 'pending') return promiseStatus(invoice, today)
   if (lastDirection === 'outbound') return { kind: 'agent', label: 'Waiting for the client' }
   return { kind: 'agent', label: 'Agent is preparing the first email' }

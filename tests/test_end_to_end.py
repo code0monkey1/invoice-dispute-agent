@@ -43,7 +43,7 @@ async def test_full_invoice_lifecycle(client, fake_db, monkeypatch):
     agent_prompts = []
 
     def fake_invoke(payload, *, context, config):
-        agent_prompts.append(payload["messages"][0].content)
+        agent_prompts.append(payload["messages"][-1].content)
         return {**agent.state, "messages": [AIMessage(content="ok")]}
 
     monkeypatch.setattr(api_index.deps, "run_agent", fake_invoke)

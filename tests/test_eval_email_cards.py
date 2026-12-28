@@ -275,27 +275,32 @@ async def test_email_regressions_replay_actual_api_cards_and_approval_boundary(c
     assert evaluate(case, run).passed
 
 
-@pytest.mark.parametrize("changed_path,agent,summary", [
-    ("api/index.py", "true", "false"),
-    ("src/email_drafts.py", "true", "false"),
-    ("src/state.py", "true", "false"),
-    ("src/db.py", "true", "false"),
-    ("src/domain/email_templates.py", "true", "false"),
-    ("src/usecases/approvals.py", "true", "false"),
-    ("src/adapters/agent_session.py", "true", "false"),
-    ("web/approval.py", "true", "false"),
-    ("web/routers/chat.py", "true", "false"),
-    ("web/bootstrap.py", "true", "true"),
-    ("src/usecases/conversations.py", "true", "true"),
-    ("web/routers/conversations.py", "true", "true"),
-    ("src/adapters/supabase/__init__.py", "true", "true"),
-    (".github/workflows/evals.yml", "true", "true"),
-    ("src/services/conversation_summary.py", "false", "true"),
-    ("frontend/src/components/DraftApproval.tsx", "false", "false"),
-    ("src/models.py", "true", "true"),
-    ("src/adapters/cloudflare_ai.py", "true", "false"),
+@pytest.mark.parametrize("changed_path,agent,summary,reply", [
+    ("api/index.py", "true", "false", "false"),
+    ("src/email_drafts.py", "true", "false", "false"),
+    ("src/state.py", "true", "false", "false"),
+    ("src/db.py", "true", "false", "false"),
+    ("src/domain/email_templates.py", "true", "false", "false"),
+    ("src/usecases/approvals.py", "true", "false", "false"),
+    ("src/adapters/agent_session.py", "true", "false", "false"),
+    ("web/approval.py", "true", "false", "false"),
+    ("web/routers/chat.py", "true", "false", "false"),
+    ("web/bootstrap.py", "true", "true", "false"),
+    ("src/usecases/conversations.py", "true", "true", "false"),
+    ("web/routers/conversations.py", "true", "true", "false"),
+    ("src/adapters/supabase/__init__.py", "true", "true", "false"),
+    (".github/workflows/evals.yml", "true", "true", "true"),
+    ("src/services/conversation_summary.py", "false", "true", "false"),
+    ("frontend/src/components/DraftApproval.tsx", "false", "false", "false"),
+    ("src/services/reply_review.py", "false", "false", "true"),
+    ("src/domain/reply_review.py", "false", "false", "true"),
+    ("src/prompts/v1/reply_review.txt", "false", "false", "true"),
+    ("evals/reply_review_cases.yaml", "false", "false", "true"),
+    ("web/inbound_reply.py", "true", "false", "false"),
+    ("src/models.py", "true", "true", "true"),
+    ("src/adapters/cloudflare_ai.py", "true", "false", "false"),
 ])
-def test_routing_and_delivery_changes_require_the_agent_golden_gate(tmp_path, monkeypatch, changed_path, agent, summary):
+def test_routing_and_delivery_changes_require_the_agent_golden_gate(tmp_path, monkeypatch, changed_path, agent, summary, reply):
     import os
     from pathlib import Path
     import subprocess
@@ -309,7 +314,7 @@ def test_routing_and_delivery_changes_require_the_agent_golden_gate(tmp_path, mo
     monkeypatch.setattr(subprocess, "check_output", lambda *args, **kwargs: changed_path + "\n")
     exec(compile(python, "evals.yml:changes", "exec"), {})
     outputs = dict(line.split("=", 1) for line in output.read_text().splitlines())
-    assert outputs == {"agent": agent, "summary": summary}
+    assert outputs == {"agent": agent, "summary": summary, "reply": reply}
 
     required_gate = workflow["jobs"]["golden-set"]["steps"][0]["run"]
     skipped = subprocess.run(["bash", "-e"], input=required_gate, text=True, capture_output=True,

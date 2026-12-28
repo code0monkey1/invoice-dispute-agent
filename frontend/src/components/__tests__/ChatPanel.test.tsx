@@ -528,3 +528,13 @@ describe('ChatPanel approvals', () => {
     expect(mocks.approve).not.toHaveBeenCalled();
   });
 });
+
+describe('ChatPanel after a draft was withdrawn', () => {
+  it('says why, and keeps the chat usable', () => {
+    const note = 'Your Polite Reminder draft was withdrawn because the client says they have paid.';
+    Object.assign(mocks.hookState, { draftNotice: note, hasHistory: true });
+    renderChat();
+    expect(screen.getByText(note)).toBeVisible();
+    expect(screen.getByPlaceholderText(/./)).toBeEnabled();
+  });
+});

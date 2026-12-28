@@ -148,11 +148,13 @@ export function useChat(invoiceId: string) {
     }
   }, [settleAsync, invoiceId, showError])
 
+  // The card on screen: the server refuses the decision if a client reply has replaced it since.
+  const actionId = data?.interrupt?.id
   const approve = useCallback(async (approvedDraft?: string) => {
     setLastEmailSent(null)
     setError(null)
     try {
-      const res = await run({ invoiceId, visit, call: () => api.resume(invoiceId, 'approve', approvedDraft) })
+      const res = await run({ invoiceId, visit, call: () => api.resume(invoiceId, 'approve', approvedDraft, actionId) })
       if (res.email_sent !== undefined) {
         setLastEmailSent({ sent: res.email_sent, id: res.email_id, status: res.email_status, note: res.email_note })
         // A confirmation can go quickly; an explanation of why nothing was sent stays longer.
@@ -165,17 +167,17 @@ export function useChat(invoiceId: string) {
       console.error('Approve error:', err)
       showError(err, 'Something went wrong')
     }
-  }, [run, invoiceId, visit, qc, showError])
+  }, [run, invoiceId, visit, actionId, qc, showError])
 
   const reject = useCallback(async (message: string) => {
     setError(null)
     try {
-      await run({ invoiceId, visit, call: () => api.resume(invoiceId, 'reject', message || 'Please revise.') })
+      await run({ invoiceId, visit, call: () => api.resume(invoiceId, 'reject', message || 'Please revise.', actionId) })
     } catch (err) {
       console.error('Reject error:', err)
       showError(err, 'Something went wrong')
     }
-  }, [run, invoiceId, visit, showError])
+  }, [run, invoiceId, visit, actionId, showError])
 
   const initMessages = useCallback((msgs: Message[], inter: Interrupt | null, state: AgentState) => {
     setVisitMessages(prev => prev.id === invoiceId && prev.visit === visit ? { id: invoiceId, visit, messages: msgs } : prev)
@@ -192,6 +194,7 @@ export function useChat(invoiceId: string) {
     summary: data?.summary ?? null,
     summaryMetadata: data?.summary_metadata ?? null,
     interrupt: data?.interrupt ?? null,
+    draftNotice: data?.draft_notice ?? null,
     chatNotice: data?.chat_notice ?? (history.isError && !data ? history.error.message : null),
     agentState: data?.state ?? null,
     communications: fullHistoryVisible ? fullHistory.data?.communications ?? [] : [],

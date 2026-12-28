@@ -6,15 +6,15 @@ approval and inbound-reply flows.
 """
 import json as json_lib
 import logging
-import re
 from difflib import SequenceMatcher
 
-from src.adapters.agent_session import LangGraphAgentSession
+from src.adapters.agent_session import LangGraphAgentSession, waiting_call_id
 from src.domain.email_templates import render_draft
 from src.domain.invoice import compute_balance, invoice_state as invoice_state_from_db
 from src.email_drafts import DRAFT_LABELS
 from src.state import FreelancerContext
 from src.usecases.invoices import safe_filename
+from web.client_replies import _unfence, unread  # noqa: F401  (_unfence is re-exported)
 
 logger = logging.getLogger("invoicechaser")
 
@@ -41,9 +41,6 @@ EMAIL_LOG_LABELS = {
     "mark_invoice_paid": "Invoice Paid",
     "escalate_dispute": "Escalation",
 }
-
-
-_FENCE_TAG = re.compile(r"</?\s*client_reply\s*>", re.IGNORECASE)
 
 
 def serialize_message_content(content) -> str:
@@ -129,14 +126,19 @@ def attachment_note(invoice, tool):
     return f"Invoice attachment: {safe_filename(invoice.get('invoice_file_name') or 'invoice.pdf')}."
 
 
-def action_card(action, state, ctx, invoice=None, *, last_delivery):
+CARD_REPLY_CHARS = 1000
+
+
+def action_card(action, state, ctx, invoice=None, *, last_delivery, client_replies=None):
     """One preview contract for chat, compact reads and explicit history.
 
     *last_delivery(invoice_id, label)* looks up the last send of this email, to warn before a resend.
+    *client_replies(invoice_id)* returns the recent ones: those this action was prepared without are shown on the card.
     """
+    messages = state.get('messages') or []
     state = {**state, **(invoice_state_from_db(invoice) if invoice else {})}
     tool = action['name']
-    card = {'tool':tool, 'args':action.get('args', {}),
+    card = {'tool':tool, 'id':waiting_call_id({'messages': messages}, tool), 'args':action.get('args', {}),
             'description':generate_draft_preview(tool, state, ctx, action.get('args', {})) or action.get('description', '')}
     if invoice and tool in DRAFT_LABELS:
         notes = []
@@ -149,6 +151,15 @@ def action_card(action, state, ctx, invoice=None, *, last_delivery):
             notes.append('Previous delivery could not be checked. Review the conversation before sending again.')
         notes.append(attachment_note(invoice, tool))
         card['notes'] = notes
+    if invoice and client_replies:
+        try:
+            card['client_replies'] = [
+                {'subject': row.get('subject') or '', 'text': (row.get('content') or '')[:CARD_REPLY_CHARS],
+                 'timestamp': row.get('timestamp')}
+                for row in unread(client_replies(invoice['id']), messages)]
+        except Exception:
+            logger.warning('Client replies could not be checked for the approval card')
+            card['client_replies'] = None  # unknown, which the card says
     return card
 
 
@@ -157,14 +168,15 @@ def pending_action(snapshot):
     return pending.action if pending is not None else None
 
 
-def extract_interrupt(response, ctx: FreelancerContext | None = None, invoice=None, *, last_delivery):
+def extract_interrupt(response, ctx: FreelancerContext | None = None, invoice=None, *, last_delivery, client_replies=None):
     """Extract HITL interrupt info from agent response, including a preview of the draft."""
     interrupts = response.get("__interrupt__", [])
     if not interrupts:
         return None
     interrupt = interrupts[0]
     action = interrupt.value["action_requests"][0]
-    return action_card(action, response, ctx or FreelancerContext(), invoice, last_delivery=last_delivery)
+    return action_card(action, response, ctx or FreelancerContext(), invoice, last_delivery=last_delivery,
+                       client_replies=client_replies)
 
 
 def extract_state(response):
@@ -237,13 +249,3 @@ def with_email_status(result: dict, tool_name: str | None, status: str | None, e
         if email_result:
             result["email_id"] = email_result.get("id") if isinstance(email_result, dict) else str(email_result)
     return result
-
-
-def _unfence(text: str) -> str:
-    """Strip fence tags so untrusted text can't close the <client_reply> block."""
-    text = text or ""
-    while True:  # nested pieces like "</client_</client_reply>reply>" rebuild a tag
-        cleaned = _FENCE_TAG.sub("", text)
-        if cleaned == text:
-            return text
-        text = cleaned

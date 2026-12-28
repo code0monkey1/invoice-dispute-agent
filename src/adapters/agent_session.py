@@ -4,6 +4,8 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
 
+from langchain_core.messages import AIMessage, ToolMessage
+
 
 @dataclass(frozen=True)
 class PendingInterrupt:
@@ -16,6 +18,10 @@ class PendingInterrupt:
     hidden_actions: int = 0
     drafted_at: str | None = None  # when the action started waiting for approval
 
+    @property
+    def id(self) -> str | None:
+        return waiting_call_id(self.state, self.action.get("name"))
+
 
 @dataclass(frozen=True)
 class SessionRead:
@@ -24,6 +30,18 @@ class SessionRead:
     snapshot: Any
     pending: PendingInterrupt | None
     sync_error: Exception | None = None
+
+
+def _unanswered_calls(messages: list) -> list[dict]:
+    """The tool calls of the last agent turn that have no result yet."""
+    answered = {m.tool_call_id for m in messages if isinstance(m, ToolMessage)}
+    last = next((m for m in reversed(messages) if isinstance(m, AIMessage)), None)
+    return [call for call in (last.tool_calls if last else []) if call.get("id") not in answered]
+
+
+def waiting_call_id(state: dict, tool: str | None) -> str | None:
+    """Identifies one waiting action, so a decision can't land on a different one."""
+    return next((c.get("id") for c in _unanswered_calls(state.get("messages") or []) if c.get("name") == tool), None)
 
 
 def _same_value(current: Any, persisted: Any) -> bool:
@@ -85,6 +103,23 @@ class LangGraphAgentSession:
 
     def pending(self, invoice_id: str) -> PendingInterrupt | None:
         return self.pending_from_snapshot(self.get_state(invoice_id))
+
+    def withdraw_pending(self, invoice_id: str, pending: PendingInterrupt, reason: str, messages: list) -> bool:
+        """Close the waiting action without running it, and queue *messages* as the agent's next input.
+
+        Returns False, changing nothing, if *pending* is no longer what waits (the
+        owner decided meanwhile). After True, invoke with None to run the agent.
+        """
+        current = self.pending(invoice_id)
+        if current is None or pending.id is None or current.id != pending.id:
+            return False
+        closed = [ToolMessage(content=reason, name=call["name"], tool_call_id=call["id"], status="error")
+                  for call in _unanswered_calls(current.state.get("messages") or [])]
+        # As new input, stopped before the first step. A state write would only empty the
+        # card: its approval step would still wait, and a late "approve" could run the action.
+        self._agent_provider().invoke(
+            {"messages": [*closed, *messages]}, config=self.thread_config(invoice_id), interrupt_before="*")
+        return True
 
     def read_before_sync(
         self,

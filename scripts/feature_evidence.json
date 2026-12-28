@@ -28,5 +28,10 @@
     "mode": "browser-video",
     "target": "e2e/landing-page.e2e.ts",
     "description": "The restored landing page walkthrough, scenario selector, keyboard-safe demo modal, and phone layout all work cleanly."
+  },
+  "client-reply-waiting-draft": {
+    "mode": "browser-video",
+    "target": "e2e/client-reply-waiting-draft.e2e.ts",
+    "description": "A client replied while a reminder waited for approval. \"Thanks\" left the draft waiting with the reply shown on it; \"we have paid\" withdrew it with a note saying why, and nothing was sent."
   }
 }

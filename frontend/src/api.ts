@@ -114,10 +114,10 @@ export const api = {
     request<import('./types').ChatResponse>(`/api/invoices/${invoiceId}/history`),
 
   getConversation: async (invoiceId: string): Promise<import('./types').ChatResponse> => {
-    const { summary, state, interrupt, has_history, has_outbound, communication_log, chat_notice, ...metadata } =
+    const { summary, state, interrupt, has_history, has_outbound, communication_log, chat_notice, draft_notice, ...metadata } =
       await request<import('./types').ConversationSummary>(`/api/invoices/${invoiceId}/summary`);
     return { messages: [], communications: [], state, interrupt, has_history, has_outbound,
-      communication_log, chat_notice, summary, summary_metadata: metadata };
+      communication_log, chat_notice, draft_notice, summary, summary_metadata: metadata };
   },
 
   refreshSummary: (invoiceId: string) =>
@@ -198,13 +198,13 @@ export const api = {
     invoice_id: string,
     decision: string,
     message?: string,
-    edited_action?: Record<string, unknown>
+    action_id?: string | null
   ) =>
     request<import('./types').ChatResponse>(
       `/api/invoices/${invoice_id}/resume?include_history=false`,
       {
         method: 'POST',
-        body: JSON.stringify({ decision, message, edited_action }),
+        body: JSON.stringify({ decision, message, action_id }),
       }
     ),
 

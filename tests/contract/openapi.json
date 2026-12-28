@@ -222,6 +222,17 @@
    },
    "ResumeRequest": {
     "properties": {
+     "action_id": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "title": "Action Id"
+     },
      "decision": {
       "title": "Decision",
       "type": "string"

@@ -1,6 +1,6 @@
 # InvoiceChaser
 
-An AI assistant for chasing unpaid invoices. Upload or generate an invoice, ask the agent to prepare a reminder, and review each email before it leaves your Gmail. Client replies are tracked through Resend and analyzed for the next step; escalation remains the owner's decision.
+An AI assistant for chasing unpaid invoices. Upload or generate an invoice, ask the agent to prepare a reminder, and review each email before it leaves your Gmail. Client replies are tracked through Resend and analyzed for the next step, and a waiting draft is withdrawn only if the reply makes it outdated; escalation remains the owner's decision.
 
 [Live app](https://invoice-chaser-chi.vercel.app/) · [Architecture](#clean-architecture) · [Flows](#important-flows) · [Setup](#getting-started) · [Operations](#operations-and-evaluation)
 
@@ -145,6 +145,10 @@ sequenceDiagram
         UC->>Handler: Handle verified reply
         Handler->>DB: Store inbound communication
         alt Invoice is not paid
+            opt An action is waiting for approval
+                Handler->>Handler: Does the reply make it outdated?
+                Note over Handler: Yes: withdraw it and note why.<br/>No, unclear or failed: keep it, show the reply on its card and stop.
+            end
             Handler->>Agent: Analyze as untrusted client input
             Agent-->>Handler: Reply / possible approval interrupt
         end
@@ -350,7 +354,7 @@ npm run build
 
 If Groq is out of quota or down, model calls go to the same model on Cloudflare Workers AI, when `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_AI_TOKEN` are set (`src/models.py`). Client details then reach Cloudflare too. The evals use the same backup and the scorecard says how many calls it answered; `python -m evals.run --backup-only` tests the agent on the backup alone.
 
-The deterministic evaluation tests run with pytest. The live chasing-agent golden set (`python -m evals.run`) and summary evaluation (`python -m evals.summary`) use provider models and have separate CI gates. For prompt, tool or agent changes, use the dedicated evaluation Groq organization, run one evaluation at a time, and preserve the existing baselines and thresholds. See [summary evaluation](docs/conversation-summary.md#summary-golden-evaluation) and the workflows in `.github/workflows/`.
+The deterministic evaluation tests run with pytest. The live chasing-agent golden set (`python -m evals.run`), summary evaluation (`python -m evals.summary`) and outdated-draft evaluation (`python -m evals.reply_review`) use provider models and have separate CI gates. For prompt, tool or agent changes, use the dedicated evaluation Groq organization, run one evaluation at a time, and preserve the existing baselines and thresholds. See [summary evaluation](docs/conversation-summary.md#summary-golden-evaluation) and the workflows in `.github/workflows/`.
 
 Production runs on the existing Vercel project `invoice-chaser`. Set the required environment variables from `.env.example` in the deployment environment. For persistent LangGraph checkpoints, configure `DATABASE_URL` with the dedicated `langgraph_checkpointer` role and run `python -m src.checkpoint_setup` after deploying compatible code; repeat after checkpointer upgrades. Check `/api/health` for `status: ok` and `checkpointer.store: postgres`. Consult [CLAUDE.md](CLAUDE.md) and [conversation summary operations](docs/conversation-summary.md) for deployment and monitoring details.
 

@@ -19,6 +19,7 @@ from src.observability.tracer import langsmith_config, note_run_outcome
 from src.ports import ConversationStoreUnavailable
 from web import presentation
 from web.app import AI_UNAVAILABLE_DETAIL
+from web.client_replies import unread_messages
 from web.identity import Caller
 from web.presentation import attachment_note, extract_state, pending_action, serialize_messages
 from web.rate_limits import CHAT_LIMIT_PER_MINUTE, enforce_rate_limit
@@ -45,10 +46,17 @@ def create_chat_router(*, deps, runs, contexts, invoices, caller_dependency):
     router = APIRouter()
 
     def action_card(action, state, ctx, invoice=None):
-        return presentation.action_card(action, state, ctx, invoice, last_delivery=deps.db.get_last_outbound_delivery)
+        return presentation.action_card(action, state, ctx, invoice, last_delivery=deps.db.get_last_outbound_delivery,
+                                        client_replies=deps.db.get_recent_client_replies)
 
     def extract_interrupt(response, ctx=None, invoice=None):
-        return presentation.extract_interrupt(response, ctx, invoice, last_delivery=deps.db.get_last_outbound_delivery)
+        return presentation.extract_interrupt(response, ctx, invoice, last_delivery=deps.db.get_last_outbound_delivery,
+                                        client_replies=deps.db.get_recent_client_replies)
+
+    def unread_replies(invoice_id):
+        """Client replies that were kept off the chat while something waited for approval."""
+        snapshot = deps.agent_session.get_state(invoice_id)
+        return unread_messages(deps.db, invoice_id, (getattr(snapshot, "values", None) or {}).get("messages", []))
 
     class _DeliveryUnknown(Exception):
         """The last send of an email couldn't be looked up."""
@@ -155,7 +163,7 @@ def create_chat_router(*, deps, runs, contexts, invoices, caller_dependency):
         try:
             with runs.traced("chat", inv_id, context, request, level=(persisted_state or {}).get("escalation_level")) as run:
                 response = deps.run_agent(
-                    {"messages": [HumanMessage(content=req.message)]},
+                    {"messages": [*unread_replies(inv_id), HumanMessage(content=req.message)]},
                     context=context,
                     config=langsmith_config(config, run),
                 )
@@ -217,7 +225,7 @@ def create_chat_router(*, deps, runs, contexts, invoices, caller_dependency):
         )
         try:
             with runs.traced("escalate", invoice_id, context, request, level=new_level) as run:
-                response = deps.run_agent({"messages": [HumanMessage(content=prompt)]}, context=context,
+                response = deps.run_agent({"messages": [*unread_replies(invoice_id), HumanMessage(content=prompt)]}, context=context,
                                                    config=langsmith_config(config, run))
                 note_run_outcome(run, response)
         except Exception:

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useInfiniteQuery } from '@tanstack/react-query'
 import {
-  AlertTriangle, ChevronDown, ChevronRight, Cpu, Mail, PauseCircle, RefreshCw, ShieldAlert, UserCheck, Wrench,
+  AlertTriangle, ChevronDown, ChevronRight, Cpu, Mail, MessageSquareReply, PauseCircle, RefreshCw, ShieldAlert, UserCheck, Wrench,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { tracesQuery } from '../hooks/queries'
@@ -108,6 +108,14 @@ function describeStep(step: TraceStep): StepView {
         meta,
       }
     }
+    case 'reply_review':
+      return {
+        icon: MessageSquareReply,
+        tone: 'text-body bg-tint',
+        title: p.withdrawn ? `Client reply: withdrew ${step.name}` : `Client reply: kept ${step.name} waiting`,
+        detail: p.verdict ? `Judged ${String(p.verdict)}` : undefined,
+        meta,
+      }
     case 'email_send': {
       const status = String(p.status ?? '')
       return {

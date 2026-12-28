@@ -34,6 +34,7 @@ jobs:
     outputs:
       agent: ${{ steps.paths.outputs.agent }}
       summary: ${{ steps.paths.outputs.summary }}
+      reply: ${{ steps.paths.outputs.reply }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -49,13 +50,15 @@ jobs:
           changed = [] if os.environ['EVENT'] == 'workflow_dispatch' else subprocess.check_output(
               ['git','diff','--name-only',os.environ['BASE'],os.environ['HEAD']],text=True).splitlines()
           summary_files = {'src/models.py','src/services/conversation_summary.py','src/prompts/v1/conversation_summary.txt','evals/summary.py','evals/summary_cases.json','evals/summary_sequences.json','src/usecases/conversations.py','web/routers/conversations.py','web/presentation.py','web/bootstrap.py','src/adapters/supabase/__init__.py','.github/workflows/evals.yml'}
+          reply_files = {'src/services/reply_review.py','src/domain/reply_review.py','src/prompts/v1/reply_review.txt','evals/reply_review.py','evals/reply_review_cases.yaml'}
           def agent_file(path):
-              return (path in {'src/agent.py','src/models.py','src/prompts.py','src/email_drafts.py','src/state.py','src/db.py','api/index.py','.github/workflows/evals.yml'} or path.startswith(('src/middleware/','src/tools/','src/domain/','src/usecases/','src/adapters/','web/'))
+              return path not in reply_files and (path in {'src/agent.py','src/models.py','src/prompts.py','src/email_drafts.py','src/state.py','src/db.py','api/index.py','.github/workflows/evals.yml'} or path.startswith(('src/middleware/','src/tools/','src/domain/','src/usecases/','src/adapters/','web/'))
                   or (path.startswith('src/prompts/') and path not in summary_files)
                   or (path.startswith('evals/') and not path.startswith(('evals/summary','evals/results/summary'))))
           dispatch = os.environ['EVENT'] == 'workflow_dispatch'
           with open(os.environ['GITHUB_OUTPUT'],'a') as f:
               f.write(f"agent={str(dispatch or any(agent_file(p) for p in changed)).lower()}\n")
+              f.write(f"reply={str(dispatch or any(p in reply_files or p in {'src/models.py','.github/workflows/evals.yml'} for p in changed)).lower()}\n")
               f.write(f"summary={str(dispatch or any(p in summary_files for p in changed)).lower()}\n")
           PY
 
@@ -147,9 +150,43 @@ jobs:
             cat summary-eval-out/summary-latest.md >> "$GITHUB_STEP_SUMMARY"
           fi
 
+  reply-review-evaluation:
+    # Whether a client's reply makes a waiting draft outdated: about 30 short calls.
+    # After the other evals, because they share the same small model's quota.
+    needs: [changes, agent-evaluation, summary-evaluation]
+    if: always() && !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.reply == 'true' && (github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_AI_TOKEN: ${{ secrets.CLOUDFLARE_AI_TOKEN }}
+      REPLY_REVIEW_MODEL: ${{ vars.REPLY_REVIEW_MODEL }}
+      LANGSMITH_TRACING: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: .python-version
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Score the draft and reply pairs
+        run: python -m evals.reply_review --out-dir reply-eval-out --pace 5
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: reply-review-eval-results
+          path: reply-eval-out/
+      - name: Save scorecard in job summary
+        if: always()
+        run: |
+          if [ -f reply-eval-out/reply-review-latest.md ]; then
+            cat reply-eval-out/reply-review-latest.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+
   golden-set:
     if: always()
-    needs: [changes, agent-evaluation]
+    needs: [changes, agent-evaluation, reply-review-evaluation]
     runs-on: ubuntu-latest
     steps:
       - name: Enforce the chasing-agent evaluation
@@ -168,6 +205,24 @@ jobs:
           esac
           if [ "$RELEVANT" = "true" ] && [ "$EVALUATION" != "success" ]; then
             echo "::error::Relevant agent changes require a successful trusted evaluation."
+            exit 1
+          fi
+      - name: Enforce the outdated-draft evaluation
+        env:
+          CLASSIFICATION: ${{ needs.changes.result }}
+          RELEVANT: ${{ needs.changes.outputs.reply }}
+          EVALUATION: ${{ needs.reply-review-evaluation.result }}
+        run: |
+          if [ "$CLASSIFICATION" != "success" ]; then
+            echo "::error::Cannot establish which eval is required. Classification must succeed."
+            exit 1
+          fi
+          case "$RELEVANT" in
+            true|false) ;;
+            *) echo "::error::Missing or invalid eval classification."; exit 1 ;;
+          esac
+          if [ "$RELEVANT" = "true" ] && [ "$EVALUATION" != "success" ]; then
+            echo "::error::Changes to the outdated-draft check require a successful trusted evaluation."
             exit 1
           fi
 

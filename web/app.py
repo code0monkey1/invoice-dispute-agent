@@ -38,6 +38,7 @@ class Deps:
     send_email: Any = None           # (user_id, to_email, subject, body, ...) -> provider result or None
     gmail_tokens: Any = None         # (user_id) -> (access, refresh) or None
     gmail_client: Any = None         # (user_id, access, refresh, persist_tokens) -> Gmail adapter
+    review_reply: Any = None         # (payload) -> a word from src.domain.reply_review.VERDICTS
     fetch_inbound_email: Any = None  # (email_id) -> the received email
     db: Any = None                   # users, invoices, communications, traces and invoice files
 

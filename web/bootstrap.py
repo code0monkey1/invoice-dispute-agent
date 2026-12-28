@@ -17,6 +17,7 @@ from src.observability import tracer
 from src.observability.tracer import langsmith_status
 from src.services.conversation_summary import ConversationSummaryService
 from src.services.gmail_service import GMAIL_SEND_SCOPE, SCOPES, SIGN_IN_SCOPES, GmailService
+from src.services.reply_review import review_reply
 from src.services.resend_inbound import (
     fetch_received_email,
     inbound_domain,
@@ -81,6 +82,7 @@ class Runtime:
             gmail_tokens=lambda user_id: self.deps.db.get_user_gmail_tokens(user_id),
             gmail_client=GmailService,
             fetch_inbound_email=fetch_received_email,
+            review_reply=review_reply,
             db=database,
         )
         self.deps.agent_session = LangGraphAgentSession(lambda: self.deps.agent)
@@ -181,6 +183,7 @@ class Runtime:
                 ctx,
                 invoice,
                 last_delivery=self.deps.db.get_last_outbound_delivery,
+                client_replies=self.deps.db.get_recent_client_replies,
             )
 
         def sync_agent_state_from_invoice(invoice_id: str, config: dict | None = None):
