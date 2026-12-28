@@ -1,7 +1,8 @@
 # Payment details from clients are evidence, and the owner settles
 
-- Status: accepted
-- Date: 2026-12-26
+## Status
+
+Accepted, 2026-12-26.
 
 ## Context
 
@@ -18,7 +19,7 @@ The app cannot see the owner's bank account. A receipt can be wrong, reused, for
 5. **PDFs stay private.** They go in the existing private `invoice-files` bucket under `proofs/<user id>/`. The owner opens them through a link that expires after 5 minutes, on the storage host instead of ours.
 6. **Settling can be undone**, unless recorded payments already cover the invoice.
 
-## Alternatives considered
+## Alternatives
 
 - **Settle automatically when everything matches.** Rejected by the product owner: a matching receipt shows what the client sent, not that the money arrived.
 - **Let the agent read the PDF and propose the payment.** Puts untrusted PDF text into the conversation that has tools, and the comparison with the invoice would depend on the model.
