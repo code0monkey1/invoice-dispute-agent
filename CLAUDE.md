@@ -64,7 +64,7 @@ Backend architecture rules are enforced in `tests/test_architecture.py`, with an
 Golden set in `evals/golden/level_{0..3}.yaml`. `harness.py` runs a case through the real API and graph, offline (fake DB, Gmail outbox, canned search). `checks.py` grades it from its traces: tool choice, approval invariant, tone rules, LLM judge. Tier 1 (`tests/test_eval_invariants.py`) replays scripted runs on every test run. Tier 2 (`python -m evals.run`) uses the live model, writes `evals/results/latest.md`, and gates CI (`.github/workflows/evals.yml`). `python -m evals.promote` turns a bad trace into a case. When you change prompts or tools, run the live eval.
 
 ### Tests
-`pytest` (backend, includes eval tier 1) and `cd frontend && npx vitest run`. The fakes shared by tests and evals are in `tests/fakes.py`.
+`pytest` (backend, includes eval tier 1) and `cd frontend && npx vitest run`. Install `requirements-dev.txt` to run the backend tests in parallel, as CI does (`pytest -n auto`); test-only packages go there. CI jobs share the setup in `.github/actions/`. The fakes shared by tests and evals are in `tests/fakes.py`.
 
 For recorded merge evidence, see [Feature evidence](docs/feature-evidence.md).
 
