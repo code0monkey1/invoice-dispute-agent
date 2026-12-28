@@ -12,7 +12,7 @@ A client writes "I'll pay by Friday". The model turned that into a date without 
 
 ## Decision
 
-1. **Code has the last word on a promised date.** The model proposes one. `src/domain/dates.py` counts from the day the client wrote, using the `Date` header in the sender's time zone, or the arrival day if the header is missing or wrong. `src/middleware/promise_dates.py` corrects the proposal before the approval card appears. If no date is believable, the agent asks the owner.
+1. **Code has the last word on a promised date.** The model proposes one. `src/domain/dates.py` counts from the day the client wrote, using the `Date` header in the sender's time zone, or the arrival day if the header is missing or wrong. `src/middleware/promise_dates.py` corrects the proposal before the approval card appears. If no date is believable, the agent asks the owner. The model is never told that today is earlier than the day the client wrote, because a client's calendar can be a day ahead of UTC.
 2. **The owner confirms the date.** The card shows the full date with its weekday, and the owner can change it. What they approve is what gets saved.
 3. **Store the due date, not the count.** `invoices.due_date` holds `YYYY-MM-DD` text, like `follow_up_date`. `days_overdue()` counts from it on every read.
 4. **The confirmation email is optional and off by default.** The date is saved first. The email is then drafted from one standard template and needs its own approval. The agent can't offer this email by itself.

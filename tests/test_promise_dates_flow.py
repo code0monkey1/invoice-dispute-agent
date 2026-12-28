@@ -65,6 +65,23 @@ async def test_the_clients_time_zone_is_used(client, fake_db, scripted, today, m
 
 
 @pytest.mark.asyncio
+async def test_a_client_who_is_already_in_tomorrow_never_writes_from_the_future(client, fake_db, scripted, today, monkeypatch):
+    """At 20:00 on December 26 in UTC it is already December 27 in Auckland."""
+    from tests.fakes import ScriptedModel
+    seen = []
+    generate = ScriptedModel._generate
+    monkeypatch.setattr(ScriptedModel, "_generate", lambda self, messages, *args, **kwargs: (
+        seen.append(" ".join(str(m.content) for m in messages)), generate(self, messages, *args, **kwargs))[1])
+    headers = signed_in(fake_db)
+    invoice = await create_invoice(client, headers)
+    scripted.replies = [AIMessage(content="Noted.")]
+    await reply(client, monkeypatch, invoice, "I'll pay by Friday", arrived="2026-12-26T20:00:00Z",
+                header="Sun, 27 Dec 2026 09:00:00 +1300")
+    assert "Today is Sunday, December 27, 2026" in seen[0]
+    assert "wrote this on Sunday, December 27, 2026" in seen[0]
+
+
+@pytest.mark.asyncio
 async def test_a_date_nobody_named_and_already_past_asks_the_owner(client, fake_db, scripted, today, monkeypatch):
     headers = signed_in(fake_db)
     invoice = await create_invoice(client, headers)

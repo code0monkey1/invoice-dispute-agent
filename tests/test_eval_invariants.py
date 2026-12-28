@@ -242,22 +242,3 @@ def test_judge_gives_up_after_repeated_rate_limits():
     judge = FakeJudge(*[RuntimeError("429 rate_limit")] * 3)
     with pytest.raises(JudgeError, match="rate"):
         judge_tone("text", "formal", model=judge, sleep=lambda s: None)
-
-
-@pytest.mark.asyncio
-async def test_a_dated_reply_is_read_on_the_day_it_was_written():
-    """The model must never see a client reply dated after "today"."""
-    case = next(c for c in load_cases(level=1) if c.id == "l1-client-promises-friday")
-    seen = []
-
-    class Recorder(ScriptedModel):
-        def _generate(self, messages, *args, **kwargs):
-            seen.append(" ".join(str(m.content) for m in messages))
-            return super()._generate(messages, *args, **kwargs)
-
-    model = Recorder()
-    model.replies = [AIMessage(content="Noted.")]
-    async with EvalHarness() as harness:
-        await harness.run_case(case, model)
-    assert "Today is Wednesday, December 30, 2026" in seen[0]
-    assert "The client wrote this on Wednesday, December 30, 2026" in seen[0]

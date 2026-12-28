@@ -45,9 +45,11 @@ class InboundReplyAgent:
         try:
             config = self._deps.agent_session.thread_config(invoice["id"])
             owner = self._deps.db.get_user(invoice["user_id"]) if invoice.get("user_id") else None
-            context = self._contexts.for_invoice(invoice["id"], owner)
+            wrote = wrote or dates.utc_today()
+            # The client's calendar can be a day ahead of UTC. A reply from "tomorrow" would confuse the model.
+            context = self._contexts.for_invoice(invoice["id"], owner, today=max(wrote, dates.utc_today()))
             context.untrusted_input = True
-            context.message_date = wrote = wrote or dates.utc_today()
+            context.message_date = wrote
             context.message_text = body[:2000]
             named = dates.date_notes(dates.mentioned_dates(context.message_text, wrote))
             message = (
