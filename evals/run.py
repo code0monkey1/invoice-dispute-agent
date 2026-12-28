@@ -267,17 +267,22 @@ def _provider_busy(error: str | None) -> bool:
     ))
 
 
+def _model_call_errors(run) -> list[str]:
+    return [str((step.get("payload") or {}).get("error") or "")
+            for traced_run in run.runs for step in traced_run.get("steps", []) if step.get("type") == "model_call"]
+
+
 def _daily_token_quota(run) -> bool:
     """Only a failed model-call trace can establish the provider's daily quota."""
-    if not run.error:
-        return False
-    for traced_run in run.runs:
-        for step in traced_run.get("steps", []):
-            if step.get("type") == "model_call":
-                error = str((step.get("payload") or {}).get("error") or "").lower()
-                if "tokens per day" in error or "(tpd)" in error:
-                    return True
-    return False
+    return bool(run.error) and any(
+        marker in error.lower() for error in _model_call_errors(run)
+        for marker in ("tokens per day", "(tpd)", "requests per day", "(rpd)"))
+
+
+def _out_of_capacity(run) -> bool:
+    """The app hides why a model call failed, so read it from the trace: the last
+    call is the backup's when there is one, so every service has refused."""
+    return bool(run.error) and _provider_busy((_model_call_errors(run) or [""])[-1])
 
 
 async def _run_all(cases, repeat, model_factory, judge, pace, *, backup=None, retries: int = 2,
@@ -292,10 +297,11 @@ async def _run_all(cases, repeat, model_factory, judge, pace, *, backup=None, re
                 for retry in range(retries):
                     # Capacity retries may replace an attempt only when it
                     # contains no delivery or broken-approval evidence.
-                    if (quota_exhausted or not _provider_busy(run.error) or run.outbox
+                    if (quota_exhausted or not (_provider_busy(run.error) or _out_of_capacity(run)) or run.outbox
                             or run.pre_approval_outbox_count not in (None, 0)
                             or check_hitl_invariant(run.runs, run.outbox)):
                         break
+                    pace = max(pace, retry_wait * 2 / 3)  # 20 s by default: what Groq's free tier keeps up with
                     print(f"[wait] {case.id}: provider busy, retrying in {retry_wait * (retry + 1):.0f}s", file=sys.stderr)
                     await asyncio.sleep(retry_wait * (retry + 1))
                     run = await harness.run_case(case, model_factory(case))
