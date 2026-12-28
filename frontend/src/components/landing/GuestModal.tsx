@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { X } from 'lucide-react'
 import { GoogleIcon } from './GoogleIcon'
 
@@ -18,14 +18,36 @@ export function GuestModal({ name, onNameChange, onEnter, onGoogle, onClose }: G
   // Keep the latest onClose in a ref so the key listener is added once, not on every parent render.
   const onCloseRef = useRef(onClose)
   useEffect(() => { onCloseRef.current = onClose }, [onClose])
+  const dialogRef = useRef<HTMLDivElement>(null)
+  const inputRef = useRef<HTMLInputElement>(null)
+  // Read while rendering: by the time an effect runs, the name field has focus.
+  const [opener] = useState(() => document.activeElement)
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onCloseRef.current() }
+    inputRef.current?.focus()
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onCloseRef.current()
+      if (e.key !== 'Tab' || !dialogRef.current) return
+      // Keep Tab inside the pop-up: wrap at both ends, and pull stray focus back in.
+      const stops = dialogRef.current.querySelectorAll<HTMLElement>('button:not(:disabled), input')
+      const first = stops[0]
+      const last = stops[stops.length - 1]
+      const active = document.activeElement
+      const outside = !dialogRef.current.contains(active)
+      if (e.shiftKey ? active === first || outside : active === last || outside) {
+        e.preventDefault()
+        ;(e.shiftKey ? last : first).focus()
+      }
+    }
     document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
-  }, [])
+    return () => {
+      document.removeEventListener('keydown', onKey)
+      if (opener instanceof HTMLElement) opener.focus()
+    }
+  }, [opener])
   return (
     <div className="fixed inset-0 bg-ink/50 z-[100] flex items-center justify-center p-4" onClick={onClose}>
       <div
+        ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="guest-title"
@@ -45,20 +67,20 @@ export function GuestModal({ name, onNameChange, onEnter, onGoogle, onClose }: G
         <label className="block mt-6">
           <span className="block text-[16px] font-semibold mb-1.5">Your name</span>
           <input
+            ref={inputRef}
             type="text"
             value={name}
             onChange={(e) => onNameChange(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && onEnter()}
             placeholder="e.g. Sam"
-            autoFocus
-            className="w-full rounded-lg border border-line bg-card px-3.5 py-2.5 text-[16px] focus:outline-2 focus:outline-ink"
+            className="w-full rounded-lg border border-muted bg-card px-3.5 py-2.5 text-[16px] focus:outline-2 focus:outline-ink"
           />
         </label>
 
         <button
           onClick={onEnter}
           disabled={!name.trim()}
-          className="mt-4 w-full rounded-lg bg-ink text-white font-semibold text-[16px] py-3 hover:bg-black disabled:opacity-40"
+          className="mt-4 w-full rounded-lg btn-coral font-semibold text-[16px] py-3"
         >
           Start the demo
         </button>

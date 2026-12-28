@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach, beforeAll } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import LandingPage from '../LandingPage';
@@ -55,7 +55,7 @@ describe('LandingPage hero', () => {
   it('shows the agent run exactly once and no separate run section', () => {
     mockReducedMotion(false);
     renderLanding();
-    expect(screen.getAllByRole('region', { name: /Agent run for INV-042/ })).toHaveLength(1);
+    expect(screen.getAllByRole('region', { name: /Example run for INV-042/ })).toHaveLength(1);
     expect(screen.queryByText(/See a full run on one invoice/i)).not.toBeInTheDocument();
   });
 
@@ -63,7 +63,7 @@ describe('LandingPage hero', () => {
     mockReducedMotion(false);
     renderLanding();
     const hero = screen.getByRole('heading', { level: 1 }).closest('section')!;
-    expect(within(hero).getByRole('region', { name: /Agent run for INV-042/ })).toBeInTheDocument();
+    expect(within(hero).getByRole('region', { name: /Example run for INV-042/ })).toBeInTheDocument();
   });
 
   it('shows every step at once under reduced motion', () => {
@@ -85,5 +85,53 @@ describe('LandingPage hero', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Pause the example' }));
     expect(screen.getByText('Step 1 of 13')).toHaveAttribute('aria-live', 'polite');
     expect(screen.getByText(/I drop in the PDF/)).toHaveAttribute('aria-live', 'polite');
+  });
+
+  it('says the same thing as the example: the agent suggests, the visitor approves', () => {
+    mockReducedMotion(false);
+    renderLanding();
+    expect(screen.getByText(/suggests when to get firmer\. You approve every email/)).toBeInTheDocument();
+    expect(screen.queryByText(/Your only step/)).not.toBeInTheDocument();
+  });
+
+  it('holds the example still while the pointer is over the steps', () => {
+    vi.useFakeTimers();
+    mockReducedMotion(false);
+    renderLanding();
+    const log = screen.getByRole('list', { name: 'Steps so far' });
+    fireEvent.pointerEnter(log, { pointerType: 'mouse' });
+    act(() => { vi.advanceTimersByTime(10_000); });
+    expect(screen.getByText('Step 1 of 13')).toBeInTheDocument();
+    fireEvent.pointerLeave(log, { pointerType: 'mouse' });
+    act(() => { vi.advanceTimersByTime(1_500); });
+    expect(screen.getByText('Step 2 of 13')).toBeInTheDocument();
+  });
+
+  it('carries on after Approve is clicked, even with the pointer still there', () => {
+    vi.useFakeTimers();
+    mockReducedMotion(false);
+    renderLanding();
+    for (let i = 0; i < 4; i++) act(() => { vi.advanceTimersByTime(1_500); });
+    fireEvent.pointerEnter(screen.getByRole('list', { name: 'Steps so far' }), { pointerType: 'mouse' });
+    fireEvent.click(screen.getByRole('button', { name: 'Approve and send' }));
+    expect(screen.getByText('Step 6 of 13')).toBeInTheDocument();
+    act(() => { vi.advanceTimersByTime(1_500); });
+    expect(screen.getByText('Step 7 of 13')).toBeInTheDocument();
+  });
+
+  it('ends on the outcome, not on "Agent working"', () => {
+    mockReducedMotion(true);
+    renderLanding();
+    expect(screen.getByText('Payment promised')).toBeInTheDocument();
+    expect(screen.queryByText('Agent working')).not.toBeInTheDocument();
+  });
+});
+
+describe('LandingPage claims', () => {
+  it('shows no testimonials and no false download message', () => {
+    mockReducedMotion(true);
+    renderLanding();
+    expect(screen.queryByText(/Loved by people/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/^Downloaded/)).not.toBeInTheDocument();
   });
 });
