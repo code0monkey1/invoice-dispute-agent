@@ -28,7 +28,8 @@ UNAVAILABLE_CODES = ("organization_restricted", "model_decommissioned")  # Groq 
 
 
 def _backup_credentials() -> tuple[str, str] | None:
-    account, token = os.getenv("CLOUDFLARE_ACCOUNT_ID"), os.getenv("CLOUDFLARE_AI_TOKEN")
+    # Stripped: a pasted secret often ends in a line break, which is not allowed in a request header.
+    account, token = (os.getenv(key, "").strip() for key in ("CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_AI_TOKEN"))
     return (account, token) if account and token else None
 
 

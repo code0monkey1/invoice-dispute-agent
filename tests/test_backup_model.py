@@ -103,6 +103,15 @@ def test_the_backup_answers_when_groq_cannot_be_reached(services, monkeypatch):
     assert ask() == "from backup"
 
 
+def test_line_breaks_around_a_pasted_secret_are_ignored(services, monkeypatch):
+    monkeypatch.setenv("CLOUDFLARE_ACCOUNT_ID", " acct\n")
+    monkeypatch.setenv("CLOUDFLARE_AI_TOKEN", "backup-token\r\n")
+    services.groq.replies = [QUOTA]
+    assert ask() == "from backup"
+    assert services.backup.requests[0].path == "/acct/ai/v1/chat/completions"
+    assert services.backup.requests[0].auth == "Bearer backup-token"
+
+
 def test_the_backup_is_not_used_while_groq_works(services):
     services.groq.replies = [answer("from groq")]
     assert ask() == "from groq"
