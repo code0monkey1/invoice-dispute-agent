@@ -24,7 +24,8 @@ test('a missed payment promise turns red and gets a follow-up to approve', async
     // The client's promise ran out yesterday.
     await page.goto(path)
     const chat = page.getByPlaceholder(/message|ask about this invoice/i)
-    await chat.fill('The client promised to pay this invoice yesterday.')
+    const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString().slice(0, 10)
+    await chat.fill(`The client promised to pay this invoice by ${yesterday}.`)
     await chat.press('Enter')
     await page.getByRole('button', { name: 'Confirm' }).click()
     await expect(page.getByText('(missed)')).toBeVisible()
