@@ -20,7 +20,7 @@ test('"by Friday" becomes a date the owner can correct and confirm to the client
     const created = await page.request.post('/api/invoices', {
       headers: { Authorization: `Bearer ${token}` },
       data: {
-        invoice_id: 'INV-9', client_name: 'Willow Studio', client_email: 'billing@example.test',
+        invoice_id: 'INV-55', client_name: 'Willow Studio', client_email: 'billing@example.test',
         invoice_amount: 1200, amount_paid: 0, due_date: iso(new Date(today.getTime() - 10 * DAY)), jurisdiction: 'California',
       },
     })
@@ -46,7 +46,7 @@ test('"by Friday" becomes a date the owner can correct and confirm to the client
     await page.getByRole('button', { name: 'Approve & Send' }).click()
 
     const log = page.getByRole('heading', { name: 'Communication Log' }).locator('../..')
-    await expect(log.getByText('Payment date for Invoice #INV-9')).toBeVisible()
+    await expect(log.getByText('Payment date for Invoice #INV-55')).toBeVisible()
     await log.scrollIntoViewIfNeeded()
   })
 })
