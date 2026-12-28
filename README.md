@@ -319,7 +319,7 @@ git clone https://github.com/code0monkey1/invoice-dispute-agent.git
 cd invoice-dispute-agent
 python -m venv .venv
 source .venv/bin/activate
-pip install -r requirements.txt
+pip install -r requirements-dev.txt
 npm --prefix frontend install
 cp .env.example .env
 ```
@@ -341,7 +341,7 @@ Open http://localhost:5173. Vite proxies `/api` to the backend.
 Run the project checks from the repository root:
 
 ```bash
-.venv/bin/python -m pytest -q
+.venv/bin/python -m pytest -q -n auto
 cd frontend
 npm test
 npm run lint
