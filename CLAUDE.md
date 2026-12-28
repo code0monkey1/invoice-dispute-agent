@@ -68,6 +68,9 @@ Golden set in `evals/golden/level_{0..3}.yaml`. `harness.py` runs a case through
 
 For recorded merge evidence, see [Feature evidence](docs/feature-evidence.md).
 
+### Architecture decisions
+Every change to how the app is built or behaves adds a record in `docs/adr/`, in the same pull request. See [the format](docs/adr/README.md).
+
 ### Dates
 `due_date` and `follow_up_date` are `YYYY-MM-DD` text. Never read the stored `days_overdue` column: `days_overdue()` in `src/domain/invoice.py` counts it from `due_date` (older rows have none and are estimated). The model never decides what "by Friday" means: `src/middleware/promise_dates.py` corrects its date from the message text and the day it was written (the client's email `Date` header, or today in UTC for the owner's chat) before the approval card, or asks the owner. `draft_payment_date_confirmation` is available only when the owner asks for that email.
 
