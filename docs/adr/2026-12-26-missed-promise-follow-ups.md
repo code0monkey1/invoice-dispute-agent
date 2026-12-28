@@ -1,7 +1,8 @@
 # Prepare missed-promise follow-ups with a daily job, for approval
 
-- Status: proposed (accepted when its pull request merges)
-- Date: 2026-12-26
+## Status
+
+Proposed on 2026-12-26. Accepted when its pull request merges.
 
 ## Context
 
@@ -11,7 +12,7 @@ The owner asked for the missed date in red and, one day after it, an email that 
 
 So something has to wake the app up once a day. A repeated run must not create a second draft, and a draft must not replace something the owner is already deciding on.
 
-## Decisions
+## Decision
 
 1. **A private daily job starts it.** Vercel Schedules runs `jobs/missed_promises.py` at 12:00 UTC, when the promised date has ended in every time zone. The job has no public URL, so there is no secret to manage. It works on the current free plan.
 2. **The email is a fixed template, not written by the model.** The tool `draft_missed_promise_followup` is never offered to the model. The job makes no AI call, so it costs nothing, can't be rate limited and always says the same thing.
@@ -20,7 +21,7 @@ So something has to wake the app up once a day. A repeated run must not create a
 5. **Something already waiting is left alone.** The job skips that invoice and tries again the next day, until 30 days after the promised date.
 6. **The day count is corrected on approval.** The owner may approve days later, so the number in the approved text is updated then. Days are counted in UTC.
 
-## Alternatives considered
+## Alternatives
 
 - **A public route called by a cron job.** It needs a shared secret and leaves a public address that starts work.
 - **Checking when the owner opens the dashboard.** No job is needed, but nothing would be ready until they visit.
