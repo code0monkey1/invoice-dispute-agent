@@ -89,6 +89,14 @@ describe('Dashboard', () => {
     expect(within(queue).getByRole('link', { name: /review draft/i })).toHaveAttribute('href', '/invoice/u1__inv__INV-1');
   });
 
+  it('does not claim nothing is waiting when approvals cannot be checked', () => {
+    state.invoices = [inv('INV-2', { awaiting_approval: null })];
+    renderDashboard();
+    expect(screen.getByText(/can't check for emails waiting/i)).toBeInTheDocument();
+    expect(screen.queryByText(/nothing needs you right now/i)).not.toBeInTheDocument();
+    expect(screen.getByText('INV-2 Client')).toBeInTheDocument();
+  });
+
   it('says so when nothing is waiting', () => {
     state.invoices = [inv('INV-2')];
     renderDashboard();

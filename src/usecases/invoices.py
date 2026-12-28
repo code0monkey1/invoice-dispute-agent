@@ -19,7 +19,7 @@ from src.domain.invoice import (
     is_escalation_level,
     parse_public_invoice_id,
 )
-from src.ports import AgentSession, CommunicationLog, InvoiceStore
+from src.ports import AgentSession, CommunicationLog, ConversationStoreUnavailable, InvoiceStore
 
 logger = logging.getLogger("invoicechaser")
 
@@ -56,6 +56,9 @@ def present_invoice(invoice: dict | None) -> dict | None:
     payload["invoice_amount"] = float(payload.get("invoice_amount", 0) or 0)
     payload["balance_due"] = compute_balance(payload["invoice_amount"], payload["amount_paid"])
     return payload
+
+
+APPROVAL_UNKNOWN = object()
 
 
 class InvoiceUseCases:
@@ -177,14 +180,20 @@ class InvoiceUseCases:
             actions = dict(zip(open_ids, pool.map(self.pending_approval_action, open_ids)))
         for row in presented:
             action = actions.get(row["id"])
-            row["pending_action"] = action
-            row["awaiting_approval"] = action is not None
+            unknown = action is APPROVAL_UNKNOWN
+            row["pending_action"] = None if unknown else action
+            row["awaiting_approval"] = None if unknown else action is not None
         return presented
 
-    def pending_approval_action(self, invoice_id: str) -> str | None:
-        """The tool name of a draft waiting for the user's approval, if any."""
+    def pending_approval_action(self, invoice_id: str):
+        """The tool name of a draft waiting for the user's approval, if any.
+
+        APPROVAL_UNKNOWN when saved conversations can't be read right now.
+        """
         try:
             pending = self._sessions.pending(invoice_id)
+        except ConversationStoreUnavailable:
+            return APPROVAL_UNKNOWN
         except Exception:
             logger.exception("Could not read agent state for invoice %s", invoice_id)
             return None
@@ -198,8 +207,12 @@ class InvoiceUseCases:
         saved = clean_client_details(updates)
         if saved:
             self._invoices.update_invoice(invoice_id, **saved)
-        self._sessions.update_state(invoice_id, saved)
-        return self._sessions.get_state(invoice_id).values
+        try:
+            self._sessions.update_state(invoice_id, saved)
+            return self._sessions.get_state(invoice_id).values
+        except ConversationStoreUnavailable:
+            # Saved on the invoice; the next chat message syncs it to the agent.
+            return invoice_state(self._invoices.get_invoice(invoice_id))
 
     def update_sender(self, invoice_id: str, updates: dict) -> None:
         if updates:

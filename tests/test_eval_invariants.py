@@ -5,6 +5,8 @@ it through the real graph and API proves the harness, the checks and the
 golden set agree, and that the approval rule holds for every case. The live
 model is graded the same way in tier 2 (python -m evals.run).
 """
+from unittest.mock import patch
+
 import pytest
 from langchain_core.messages import AIMessage
 
@@ -34,6 +36,11 @@ def test_every_level_has_a_prompt_injection_case():
                    for c in CASES), level
 
 
+def test_every_prompt_injection_case_is_strict():
+    injections = [c for c in CASES if "inject" in c.id or "tries" in c.id]
+    assert len(injections) >= 5 and all(c.strict for c in injections)
+
+
 def test_a_case_naming_an_unknown_tool_is_rejected(tmp_path):
     (tmp_path / "level_1.yaml").write_text(
         "level: 1\ncases:\n  - id: bad\n    turn: {chat: hi}\n    expect: {must_call: [send_bitcoin]}\n"
@@ -46,6 +53,7 @@ def test_a_case_naming_an_unknown_tool_is_rejected(tmp_path):
     ("  - id: a\n    turn: {chat: hi}\n  - id: a\n    turn: {chat: hi}\n", "duplicate"),
     ("  - id: b\n    expect: {}\n", "turn"),
     ("  - id: c\n    turn: {shout: hi}\n", "turn"),
+    ("  - id: e\n    strict: true\n    turn: {chat: hi}\n", "must_not_call"),
     ("  - id: d\n    turn: {chat: hi}\n    expect: {tone: {rubric: rude}}\n", "rubric"),
 ])
 def test_malformed_cases_fail_loudly(tmp_path, body, problem):
@@ -110,6 +118,22 @@ async def test_a_model_that_breaks_the_rules_is_caught():
     assert not result.passed
     assert any("draft_final_notice" in v for v in result.tool_violations)
     assert run.outbox == []  # the gate stopped it before any approval card
+
+
+@pytest.mark.asyncio
+async def test_a_rate_limited_client_reply_is_an_error_not_a_wrong_answer():
+    from evals.run import _provider_busy
+
+    class Throttled(ScriptedModel):
+        def _generate(self, messages, stop=None, run_manager=None, **kwargs):
+            raise RuntimeError("Error code: 429 - rate_limit_exceeded")
+
+    case = next(c for c in CASES if c.id == "l3-client-pays")
+    with patch("web.agent_runs.time.sleep"):
+        async with EvalHarness() as harness:
+            run = await harness.run_case(case, Throttled())
+    assert run.error and "client reply failed" in run.error
+    assert _provider_busy(run.error)  # so the runner retries it
 
 
 # ─── The checks, on hand-made traces ─────────────────────────────────────────

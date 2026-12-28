@@ -2,7 +2,7 @@ import { useState, useCallback } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../api'
 import type { Message, Interrupt, AgentState, ChatResponse, Invoice } from '../types'
-import { conversationQuery, historyPlaceholder, historyQuery, HISTORY_POLL_MS, qk } from './queries'
+import { conversationQuery, historyPlaceholder, historyQuery, HISTORY_POLL_MS, OUTAGE_POLL_MS, qk } from './queries'
 import { useSettleInvoice } from './useSettleInvoice'
 import { useConversationSummary } from './useConversationSummary'
 
@@ -43,7 +43,7 @@ export function useChat(invoiceId: string) {
     qc.setQueryData<ChatResponse>(qk.history(targetId), prev => prev ? {
       ...prev, ...res, messages: [...prev.messages, ...res.messages],
     } : prev)
-    const rest: ChatResponse = { messages: [], interrupt: res.interrupt, state: res.state, has_history: true }
+    const rest: ChatResponse = { messages: [], interrupt: res.interrupt, state: res.state, has_history: true, chat_notice: null }
     if (res.communications) rest.communications = res.communications
     qc.setQueryData<ChatResponse>(qk.conversation(targetId), (prev) => ({
       ...prev,
@@ -62,6 +62,10 @@ export function useChat(invoiceId: string) {
       if (optimistic) setPending({ invoiceId: targetId, visit: targetVisit, message: optimistic })
     },
     onSuccess: (res, variables) => writeResponse(res, variables.invoiceId, variables.visit),
+    // The chat may have just become unavailable: show that, not a card that can't be approved.
+    onError: (_error, { invoiceId: targetId }) => {
+      void qc.invalidateQueries({ queryKey: qk.conversation(targetId) })
+    },
     onSettled: (_res, _error, { invoiceId: targetId, visit: targetVisit }) => {
       setPending(prev => prev?.invoiceId === targetId && prev.visit === targetVisit ? null : prev)
       void qc.invalidateQueries({ queryKey: qk.invoices })
@@ -82,7 +86,7 @@ export function useChat(invoiceId: string) {
       return row ? historyPlaceholder(row) : undefined
     },
     // Picks up client replies that arrive by webhook; pauses in hidden tabs.
-    refetchInterval: busy ? false : HISTORY_POLL_MS,
+    refetchInterval: (query) => busy ? false : query.state.data?.chat_notice ? OUTAGE_POLL_MS : HISTORY_POLL_MS,
     refetchIntervalInBackground: false,
   })
 
@@ -110,12 +114,15 @@ export function useChat(invoiceId: string) {
   const { mutateAsync: settleAsync } = settleMutation
   const { refetch } = history
 
-  const sendMessage = useCallback(async (text: string) => {
+  /** Resolves to false when the message wasn't sent, so the caller can give the text back. */
+  const sendMessage = useCallback(async (text: string): Promise<boolean> => {
     try {
       await run({ invoiceId, visit, call: () => api.chat(threadId, text), optimistic: { type: 'HumanMessage', content: text } })
+      return true
     } catch (err) {
       console.error('Chat error:', err)
       showError(err, 'Your message could not be sent.')
+      return false
     }
   }, [run, invoiceId, visit, threadId, showError])
 
@@ -185,6 +192,7 @@ export function useChat(invoiceId: string) {
     summary: data?.summary ?? null,
     summaryMetadata: data?.summary_metadata ?? null,
     interrupt: data?.interrupt ?? null,
+    chatNotice: data?.chat_notice ?? (history.isError && !data ? history.error.message : null),
     agentState: data?.state ?? null,
     communications: fullHistoryVisible ? fullHistory.data?.communications ?? [] : [],
     communicationLog: data?.communication_log ?? [],

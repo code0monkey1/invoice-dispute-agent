@@ -10,7 +10,6 @@ import { SettleConfirmation } from './SettleConfirmation'
 
 export function ChatConversation({ panel }: { panel: ReturnType<typeof useChatPanel> }) {
   const {
-    APPROVAL_TOOLS,
     SUMMARY_PROMPT,
     invoiceId,
     input,
@@ -49,6 +48,8 @@ export function ChatConversation({ panel }: { panel: ReturnType<typeof useChatPa
     setConfirmingSettle,
     showQuickActions,
     quickActionsBusy,
+    chatNotice,
+    chatPaused,
     atHighestLevel,
     quickActionClass,
     handleCreateDeliveryDraft,
@@ -95,7 +96,7 @@ export function ChatConversation({ panel }: { panel: ReturnType<typeof useChatPa
             >
               <Icon className="w-3.5 h-3.5" aria-hidden />
               {label}
-              {id === 'chat' && view !== 'chat' && interrupt && APPROVAL_TOOLS.includes(interrupt.tool) && (
+              {id === 'chat' && view !== 'chat' && interrupt && (
                 <span className="rounded-full bg-amber-100 text-amber-700 px-1.5 text-xs">1 waiting</span>
               )}
             </button>
@@ -190,7 +191,7 @@ export function ChatConversation({ panel }: { panel: ReturnType<typeof useChatPa
             </section>
           )}
           </div>
-          {interrupt && APPROVAL_TOOLS.includes(interrupt.tool) && (
+          {interrupt && (
             <DraftApproval
               interrupt={interrupt}
               onApprove={approve}
@@ -233,6 +234,12 @@ export function ChatConversation({ panel }: { panel: ReturnType<typeof useChatPa
               </div>
             </div>
           )}
+          {chatNotice && (
+            <div role="status" className="mx-5 my-3 flex items-start gap-2.5 px-4 py-3 rounded-xl text-sm bg-amber-50 text-amber-700 border border-amber-200/60">
+              <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" aria-hidden />
+              <p className="font-semibold">{chatNotice}</p>
+            </div>
+          )}
           {error && (
             <div className="mx-5 my-3 animate-fade-up">
               <div className="inline-flex items-center gap-2.5 px-4 py-2.5 rounded-xl text-sm font-semibold bg-amber-50 text-amber-700 border border-amber-200/60">
@@ -252,7 +259,7 @@ export function ChatConversation({ panel }: { panel: ReturnType<typeof useChatPa
                 <div className="flex gap-2 overflow-x-auto pb-0.5" aria-label="Quick actions">
                   <button
                     onClick={() => sendMessage(SUMMARY_PROMPT)}
-                    disabled={quickActionsBusy}
+                    disabled={quickActionsBusy || chatPaused}
                     className={quickActionClass}
                   >
                     <FileText className="w-3.5 h-3.5" />
@@ -260,7 +267,7 @@ export function ChatConversation({ panel }: { panel: ReturnType<typeof useChatPa
                   </button>
                   <button
                     onClick={handleEscalate}
-                    disabled={quickActionsBusy || atHighestLevel}
+                    disabled={quickActionsBusy || chatPaused || atHighestLevel}
                     title={atHighestLevel ? 'Already at the highest level (Legal)' : undefined}
                     className={quickActionClass}
                   >
@@ -285,13 +292,13 @@ export function ChatConversation({ panel }: { panel: ReturnType<typeof useChatPa
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={handleKeyDown}
-              placeholder={interrupt && APPROVAL_TOOLS.includes(interrupt.tool) ? 'Approve or reject the draft above...' : chatFocused ? 'Ask about this invoice or your other invoices...' : 'Type your message...'}
-              disabled={loading || !!(interrupt && APPROVAL_TOOLS.includes(interrupt.tool))}
+              placeholder={interrupt ? 'Approve or reject the draft above...' : chatFocused ? 'Ask about this invoice or your other invoices...' : 'Type your message...'}
+              disabled={loading || !!interrupt}
               className="flex-1 bg-gray-50 border border-gray-200 rounded-xl px-4 py-2.5 text-sm text-ink placeholder:text-muted focus:outline-none focus:ring-2 focus:ring-coral/30 focus:border-coral/50 disabled:opacity-50 transition-colors"
             />
             <button
-              onClick={handleSend}
-              disabled={loading || !input.trim() || !!(interrupt && APPROVAL_TOOLS.includes(interrupt.tool))}
+              onClick={() => void handleSend()}
+              disabled={loading || !input.trim() || !!interrupt || chatPaused}
               className="btn-coral rounded-xl px-4 py-2.5 shadow-card"
             >
               <Send className="w-4 h-4" />

@@ -112,6 +112,39 @@ beforeEach(() => {
   };
 });
 
+describe('ChatPanel while the chat is unavailable', () => {
+  const notice = 'Your chat and approvals are temporarily unavailable.';
+
+  it('keeps the invoice visible, pauses sending and keeps typed text', async () => {
+    const user = userEvent.setup();
+    Object.assign(mocks.hookState, { chatNotice: notice, hasHistory: true, summary: 'The client promised to pay.' });
+    renderChat();
+
+    expect(screen.getByText(notice)).toBeInTheDocument();
+    expect(screen.getByText('The client promised to pay.')).toBeInTheDocument();
+    expect(screen.getAllByText(/Acme/).length).toBeGreaterThan(0);
+    expect(screen.getByRole('button', { name: /write next escalation email/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /end dispute/i })).toBeEnabled();
+
+    const input = screen.getByPlaceholderText('Type your message...');
+    await user.type(input, 'Any news?{Enter}');
+    expect(mocks.sendMessage).not.toHaveBeenCalled();
+    expect(input).toHaveValue('Any news?');
+  });
+
+  it('gives the text back when a message could not be sent', async () => {
+    const user = userEvent.setup();
+    mocks.hookState.hasHistory = true;
+    mocks.sendMessage.mockResolvedValueOnce(false);
+    renderChat();
+
+    const input = screen.getByPlaceholderText('Type your message...');
+    await user.type(input, 'Any news?{Enter}');
+    expect(mocks.sendMessage).toHaveBeenCalledWith('Any news?');
+    await waitFor(() => expect(input).toHaveValue('Any news?'));
+  });
+});
+
 describe('ChatPanel first-open invoice actions', () => {
   it('shows invoice delivery and invoice chat buttons for a new invoice', async () => {
     renderChat();
@@ -483,5 +516,15 @@ describe('summary first with optional conversation history', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Retry history' }));
     expect(mocks.retryHistory).toHaveBeenCalledTimes(1);
     expect(mocks.sendMessage).not.toHaveBeenCalled();
+  });
+});
+
+describe('ChatPanel approvals', () => {
+  it.each(['escalate_dispute', 'some_future_tool'])('shows a card for %s and never approves it by itself', async (tool) => {
+    mocks.hookState.interrupt = { tool, args: {}, description: 'Please review' };
+    renderChat();
+
+    expect(await screen.findByRole('button', { name: /Confirm|Approve/ })).toBeVisible();
+    expect(mocks.approve).not.toHaveBeenCalled();
   });
 });

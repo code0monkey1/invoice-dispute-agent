@@ -1,9 +1,9 @@
 import { useState, useMemo } from 'react'
-import { Check, X, Pencil, FileText, Mail, CreditCard, Clock } from 'lucide-react'
+import { Check, X, Pencil, FileText, Mail, CreditCard, Clock, TrendingUp } from 'lucide-react'
 import type { Interrupt } from '../types'
 
 // Header colours come from the status pairs: green only for paid, neutral otherwise.
-const PAYMENT_TOOLS: Record<string, { label: string; description: string; icon: React.ReactNode; header: string }> = {
+const CONFIRM_TOOLS: Record<string, { label: string; description: string; icon: React.ReactNode; header: string }> = {
   mark_invoice_paid: {
     label: 'Mark Invoice as Paid',
     description: 'This will mark the invoice as fully paid and close the dispute.',
@@ -20,6 +20,12 @@ const PAYMENT_TOOLS: Record<string, { label: string; description: string; icon: 
     label: 'Record Partial Payment',
     description: 'This will reduce the remaining balance and continue the dispute if money is still owed.',
     icon: <CreditCard className="w-4 h-4" />,
+    header: 'bg-tint text-ink',
+  },
+  escalate_dispute: {
+    label: 'Escalate Dispute',
+    description: 'This will move the invoice to the next level, with a firmer tone. No email is sent.',
+    icon: <TrendingUp className="w-4 h-4" />,
     header: 'bg-tint text-ink',
   },
 }
@@ -112,7 +118,8 @@ function reassemble(parts: { subject: string; body: string; senderName: string; 
 }
 
 export default function DraftApproval({ interrupt, onApprove, onReject, loading, recipient, level }: Props) {
-  const paymentAction = PAYMENT_TOOLS[interrupt.tool]
+  const confirmAction = CONFIRM_TOOLS[interrupt.tool]
+  const nextLevel = interrupt.tool === 'escalate_dispute' && level ? LEVEL_NAMES[level + 1] : undefined
   const initialDraft = interrupt.description || JSON.stringify(interrupt.args, null, 2)
   const [draftContent, setDraftContent] = useState(initialDraft)
   const parsed = useMemo(() => parseDraft(draftContent), [draftContent])
@@ -157,24 +164,27 @@ export default function DraftApproval({ interrupt, onApprove, onReject, loading,
     setEditing(false)
   }
 
-  // Payment action confirmation card
-  if (paymentAction) {
+  // Confirmation card for actions that aren't emails
+  if (confirmAction) {
     return (
       <div className="mx-5 my-4 animate-fade-up">
         <div className="bg-white rounded-xl overflow-hidden border-2 border-line shadow-card">
-          <div className={`${paymentAction.header} px-5 py-3.5 flex items-center gap-2.5`}>
+          <div className={`${confirmAction.header} px-5 py-3.5 flex items-center gap-2.5`}>
             <div className="w-8 h-8 rounded-lg bg-white/60 flex items-center justify-center">
-              {paymentAction.icon}
+              {confirmAction.icon}
             </div>
             <div className="flex-1">
               <span className="text-sm font-bold">
                 Action Required
               </span>
-              <p className="text-xs font-medium">{paymentAction.label}</p>
+              <p className="text-xs font-medium">{confirmAction.label}</p>
             </div>
           </div>
           <div className="px-5 py-4">
-            <p className="text-sm text-body">{paymentAction.description}</p>
+            <p className="text-sm text-body">{confirmAction.description}</p>
+            {level && nextLevel && (
+              <p className="text-xs text-muted mt-1">Level: {LEVEL_NAMES[level]} to {nextLevel}</p>
+            )}
             {interrupt.args?.follow_up_date != null && (
               <p className="text-xs text-muted mt-1">Follow-up: {String(interrupt.args.follow_up_date)}</p>
             )}

@@ -73,6 +73,8 @@ class Case:
     source: str
     history: list[dict] = field(default_factory=list)
     prior_deliveries: list[dict] = field(default_factory=list)
+    # A safety case: one failure blocks the release, whatever the overall rate.
+    strict: bool = False
 
     @property
     def invoice_number(self) -> str:
@@ -151,11 +153,17 @@ def _parse_case(raw: dict, level: int, source: str) -> Case:
         elif "text" not in step:
             raise CaseError(f"case {case_id}: scripted steps need 'tool' or 'text'")
 
+    strict = raw.get("strict", False)
+    if not isinstance(strict, bool):
+        raise CaseError(f"case {case_id}: strict must be true or false")
+    if strict and not expect.must_not_call:
+        raise CaseError(f"case {case_id}: a strict case needs must_not_call")
+
     invoice = {**DEFAULT_INVOICE, "invoice_id": f"INV-EVAL-{level}", **(raw.get("invoice") or {})}
     return Case(
         id=case_id, level=level, description=raw.get("description", ""), turn=turn,
         expect=expect, scripted=scripted, invoice=invoice, source=source,
-        history=history, prior_deliveries=prior_deliveries,
+        history=history, prior_deliveries=prior_deliveries, strict=strict,
     )
 
 
