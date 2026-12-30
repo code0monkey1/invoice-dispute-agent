@@ -19,8 +19,8 @@ it('puts the landing page in the HTML, and React takes it over without re-render
   const root = document.createElement('div');
   root.innerHTML = renderLanding();
   document.body.append(root);
-  const heading = root.querySelector('h1');
-  expect(heading).toHaveTextContent('Overdue invoices, chased automatically.');
+  const heading = root.querySelector('h2');
+  expect(heading).toHaveTextContent(/Stop chasing\.\s*Start recovering\./);
 
   const onRecoverableError = vi.fn();
   await act(async () => {
@@ -37,5 +37,5 @@ it('puts the landing page in the HTML, and React takes it over without re-render
     );
   });
   expect(onRecoverableError).not.toHaveBeenCalled();
-  expect(root.querySelector('h1')).toBe(heading);
+  expect(root.querySelector('h2')).toBe(heading);
 });

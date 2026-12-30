@@ -27,6 +27,6 @@
   "landing-page": {
     "mode": "browser-video",
     "target": "e2e/landing-page.e2e.ts",
-    "description": "The landing page stays still on phones while the example plays, and its demo pop-up works by keyboard."
+    "description": "The restored landing page walkthrough, scenario selector, keyboard-safe demo modal, and phone layout all work cleanly."
   }
 }
