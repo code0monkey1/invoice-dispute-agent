@@ -15,6 +15,24 @@ test('the landing page walkthrough, scenarios, demo modal, and mobile layout wor
     await page.getByRole('button', { name: /Last chance/i }).click()
     await expect(page.getByText(/Best for invoices 60\+ days late/i)).toBeVisible()
 
+    // Trust strip is removed, tool count is 12, and opening one FAQ card does not stretch or shift the neighbor column.
+    await expect(page.getByText("You're in good company")).toHaveCount(0)
+    await expect(page.getByText('AI-powered tools').locator('..')).toContainText('12')
+    const firstFaq = page.locator('details', { hasText: 'Will InvoiceChaser send emails without my approval?' })
+    const neighborFaq = page.locator('details', { hasText: 'Do clients know I am using an AI tool?' })
+    const belowNeighborFaq = page.locator('details', { hasText: 'Can it handle different escalation tones?' })
+    const neighborBoxBefore = await neighborFaq.boundingBox()
+    const belowNeighborBoxBefore = await belowNeighborFaq.boundingBox()
+    await firstFaq.locator('summary').click()
+    await expect(firstFaq).toHaveAttribute('open', '')
+    await expect(neighborFaq).not.toHaveAttribute('open', '')
+    const neighborBoxAfter = await neighborFaq.boundingBox()
+    const belowNeighborBoxAfter = await belowNeighborFaq.boundingBox()
+    expect(Math.round(neighborBoxAfter!.height)).toBe(Math.round(neighborBoxBefore!.height))
+    expect(Math.round(belowNeighborBoxAfter!.y - neighborBoxAfter!.y)).toBe(
+      Math.round(belowNeighborBoxBefore!.y - neighborBoxBefore!.y),
+    )
+
     const demo = page.getByRole('button', { name: /Try live demo/i }).first()
     await demo.click()
     const dialog = page.getByRole('dialog', { name: 'Try the demo' })

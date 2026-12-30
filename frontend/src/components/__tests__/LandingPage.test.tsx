@@ -69,4 +69,15 @@ describe('LandingPage', () => {
     await userEvent.click(screen.getAllByRole('button', { name: /Connect Gmail/i })[0]);
     expect(await screen.findByRole('alert')).toHaveTextContent(/Google sign-in isn't available/i);
   });
+
+  it('omits the trust strip, shows 12 AI-powered tools, and puts FAQ columns in independent stacks', () => {
+    renderLanding();
+    expect(screen.queryByText(/You're in good company/i)).not.toBeInTheDocument();
+    expect(screen.getByText('12')).toBeInTheDocument();
+    expect(screen.getByText('AI-powered tools')).toBeInTheDocument();
+    const firstCard = screen.getByText(/Will InvoiceChaser send emails without my approval/i).closest('details')!;
+    const neighborCard = screen.getByText(/Do clients know I am using an AI tool/i).closest('details')!;
+    expect(firstCard.parentElement).not.toBe(neighborCard.parentElement);
+    expect(firstCard.parentElement!.parentElement!.className).toContain('items-start');
+  });
 });

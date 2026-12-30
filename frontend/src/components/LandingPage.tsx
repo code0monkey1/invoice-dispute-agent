@@ -4,7 +4,7 @@ import { useAuth } from '../contexts/auth'
 import {
   Zap, ArrowRight, Shield, Mail, Scale,
   CheckCircle2, Clock, DollarSign, MessageSquare,
-  Sparkles, Eye, Users, TrendingUp, Lock, Play, FileText, FilePlus, XCircle, X
+  Sparkles, Eye, Users, TrendingUp, Play, FileText, FilePlus, XCircle, X
 } from 'lucide-react'
 import ProductDemoReel from './ProductDemoReel'
 import { GuestModal } from './landing/GuestModal'
@@ -84,7 +84,7 @@ const features = [
 const stats = [
   { value: '$825B', label: 'Lost to late payments annually' },
   { value: '3', label: 'Escalation levels' },
-  { value: '9', label: 'AI-powered tools' },
+  { value: '12', label: 'AI-powered tools' },
   { value: '100%', label: 'Human control over drafts' },
 ]
 
@@ -92,13 +92,6 @@ const heroOutcomes = [
   'Drafts ready in under 60 seconds',
   '3-step escalation path',
   'Human approval before every send',
-]
-
-const trustSignals = [
-  { label: 'Google Gmail API', detail: 'sends from your inbox' },
-  { label: 'OpenAI', detail: 'drafting and research' },
-  { label: 'Supabase', detail: 'secure invoice records' },
-  { label: 'Vercel', detail: 'fast product experience' },
 ]
 
 const chaseScenarios = [
@@ -362,26 +355,6 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* ──── Trust Strip ──── */}
-      <section className="py-6 bg-white/65 border-y border-orange-100/70">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex flex-col lg:flex-row lg:items-center gap-5">
-            <div className="flex items-center gap-2.5 text-sm font-extrabold text-gray-900 font-[family-name:var(--font-heading)] shrink-0">
-              <Lock className="w-4 h-4 text-[#FF6B35]" />
-              You&apos;re in good company
-            </div>
-            <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 flex-1">
-              {trustSignals.map((signal) => (
-                <div key={signal.label} className="rounded-xl border border-gray-100 bg-white px-4 py-3 shadow-sm">
-                  <p className="text-sm font-bold text-gray-800">{signal.label}</p>
-                  <p className="text-xs text-gray-400 mt-0.5">{signal.detail}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      </section>
-
       {/* ──── Stats Bar ──── */}
       <section className="relative py-10 bg-gradient-to-r from-gray-900 via-gray-800 to-gray-900 overflow-hidden">
         <div className="absolute inset-0 opacity-20">
@@ -414,9 +387,6 @@ export default function LandingPage() {
               <h3 className="text-3xl sm:text-4xl font-extrabold text-gray-900 font-[family-name:var(--font-heading)] tracking-tight">
                 Different late invoices need different pressure.
               </h3>
-              <p className="text-gray-500 mt-4 leading-relaxed">
-                Choose the situation closest to yours. The product demo stays the same, but the message changes because the follow-up should match the client&apos;s behavior.
-              </p>
             </div>
 
             <div className="animate-fade-up" style={{ animationDelay: '120ms' }}>
@@ -704,7 +674,7 @@ export default function LandingPage() {
       </section>
 
       {/* ──── FAQ ──── */}
-      <section className="py-16 sm:py-24">
+      <section id="faq" className="py-16 sm:py-24">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center mb-10 sm:mb-12 animate-fade-up">
             <span className="inline-flex items-center gap-1.5 text-xs font-bold text-teal-700 bg-teal-50 px-3 py-1.5 rounded-full border border-teal-200/60 mb-4">
@@ -716,19 +686,26 @@ export default function LandingPage() {
             </h3>
           </div>
 
-          <div className="grid md:grid-cols-2 gap-4">
-            {faqs.map((faq, i) => (
-              <details
-                key={faq.question}
-                className="group rounded-2xl border border-gray-100 bg-white px-5 py-3 shadow-sm animate-fade-up open:border-orange-200/80 open:shadow-md"
-                style={{ animationDelay: `${i * 60}ms` }}
-              >
-                <summary className="flex min-h-[44px] cursor-pointer list-none items-center justify-between gap-4 py-1">
-                  <span className="text-sm font-extrabold text-gray-900 font-[family-name:var(--font-heading)] leading-snug">{faq.question}</span>
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-orange-50 text-[#FF6B35] text-lg leading-none transition-transform group-open:rotate-45">+</span>
-                </summary>
-                <p className="mt-2 pb-2 text-sm leading-relaxed text-gray-500">{faq.answer}</p>
-              </details>
+          <div className="grid md:grid-cols-2 gap-4 items-start">
+            {[0, 1].map((col) => (
+              <div key={col} className="space-y-4">
+                {faqs
+                  .map((faq, i) => ({ faq, i }))
+                  .filter(({ i }) => i % 2 === col)
+                  .map(({ faq, i }) => (
+                    <details
+                      key={faq.question}
+                      className="group rounded-2xl border border-gray-100 bg-white px-5 py-3 shadow-sm animate-fade-up open:border-orange-200/80 open:shadow-md"
+                      style={{ animationDelay: `${i * 60}ms` }}
+                    >
+                      <summary className="flex min-h-[44px] cursor-pointer list-none items-center justify-between gap-4 py-1">
+                        <span className="text-sm font-extrabold text-gray-900 font-[family-name:var(--font-heading)] leading-snug">{faq.question}</span>
+                        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-orange-50 text-[#FF6B35] text-lg leading-none transition-transform group-open:rotate-45">+</span>
+                      </summary>
+                      <p className="mt-2 pb-2 text-sm leading-relaxed text-gray-500">{faq.answer}</p>
+                    </details>
+                  ))}
+              </div>
             ))}
           </div>
         </div>
