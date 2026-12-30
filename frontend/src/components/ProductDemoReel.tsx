@@ -53,35 +53,42 @@ export default function ProductDemoReel() {
   }
 
   return (
-    <div className="relative w-full max-w-[620px] mx-auto contain-layout">
+    <div className="relative w-full min-w-0 max-w-[620px] mx-auto contain-layout">
       {/* Subtle ambient glow */}
-      <div className="absolute -inset-6 bg-gradient-to-br from-[#FF6B35]/15 via-violet-300/10 to-teal-300/10 blur-3xl rounded-[40px]" />
+      <div className="pointer-events-none hidden sm:block absolute -inset-6 bg-gradient-to-br from-[#FF6B35]/15 via-violet-300/10 to-teal-300/10 blur-3xl rounded-[40px]" />
 
       <PresenterNarration sceneIdx={sceneIdx} progress={progress} />
 
       {/* Browser chrome */}
-      <div className="relative mt-4 bg-white rounded-3xl shadow-2xl shadow-orange-300/30 border border-gray-100 overflow-hidden">
+      <div className="relative mt-4 bg-white rounded-2xl sm:rounded-3xl shadow-2xl shadow-orange-300/30 border border-gray-100 overflow-hidden">
         {/* Top bar */}
-        <div className="flex items-center gap-2 px-4 py-3 border-b border-gray-100 bg-gradient-to-b from-gray-50 to-white">
-          <div className="flex items-center gap-1.5">
-            <span className="w-3 h-3 rounded-full bg-red-400/80" />
-            <span className="w-3 h-3 rounded-full bg-amber-400/80" />
-            <span className="w-3 h-3 rounded-full bg-emerald-400/80" />
+        <div className="flex items-center gap-2 px-3 sm:px-4 py-2.5 sm:py-3 border-b border-gray-100 bg-gradient-to-b from-gray-50 to-white">
+          <div className="flex items-center gap-1.5 shrink-0">
+            <span className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-red-400/80" />
+            <span className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-amber-400/80" />
+            <span className="w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-full bg-emerald-400/80" />
           </div>
-          <div className="flex-1 mx-3">
-            <div className="bg-gray-100 rounded-md px-3 py-1 text-[11px] text-gray-500 font-medium flex items-center gap-1.5">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-              app.invoicechaser.io <span className="text-gray-300">/ INV-042</span>
+          <div className="flex-1 min-w-0 mx-1 sm:mx-3">
+            <div className="bg-gray-100 rounded-md px-2.5 sm:px-3 py-1 text-[11px] text-gray-500 font-medium flex items-center gap-1.5 min-w-0">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 shrink-0" />
+              <span className="truncate">app.invoicechaser.io <span className="text-gray-400">/ INV-042</span></span>
             </div>
           </div>
-          <div className="text-[10px] font-bold text-violet-700 bg-violet-50 border border-violet-200/60 px-2 py-0.5 rounded-full">
+          <div className="shrink-0 text-[10px] font-bold text-violet-700 bg-violet-50 border border-violet-200/60 px-2 py-0.5 rounded-full">
             DEMO
           </div>
+          <button
+            onClick={() => setPlaying((p) => !p)}
+            aria-label={playing ? 'Pause demo' : 'Play demo'}
+            className="flex h-11 w-11 -my-2 -mr-1 shrink-0 items-center justify-center rounded-xl text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-800"
+          >
+            {playing ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
+          </button>
         </div>
 
         {/* Step rail */}
-        <div className="border-b border-gray-100 bg-white px-3 py-3">
-          <div className="flex items-center gap-2 overflow-x-auto pb-1">
+        <div className="border-b border-gray-100 bg-white px-2.5 sm:px-3 py-2.5 sm:py-3">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
             {SCENES.map((s, i) => {
               const active = i === sceneIdx
               return (
@@ -89,18 +96,18 @@ export default function ProductDemoReel() {
                   key={s.id}
                   onClick={() => goTo(i)}
                   aria-label={`Jump to ${s.label.toLowerCase()}: ${s.title}`}
-                  className={`relative min-w-[84px] flex-1 rounded-xl border px-2.5 py-2 text-left transition-all ${
+                  className={`relative min-w-0 min-h-[44px] rounded-xl border px-2.5 py-2 text-left transition-all ${
                     active
                       ? 'border-orange-200 bg-orange-50 shadow-sm'
                       : 'border-gray-100 bg-gray-50/70 hover:bg-white'
                   }`}
                 >
-                  <span className={`block text-[9px] font-extrabold tracking-wider ${
+                  <span className={`block text-[10px] font-extrabold tracking-wider ${
                     active ? 'text-[#FF6B35]' : 'text-gray-400'
                   }`}>
                     {s.label}
                   </span>
-                  <span className={`mt-0.5 block truncate text-[10px] font-bold ${
+                  <span className={`mt-0.5 block truncate text-[11px] font-bold ${
                     active ? 'text-gray-900' : 'text-gray-500'
                   }`}>
                     {s.title}
@@ -116,18 +123,11 @@ export default function ProductDemoReel() {
                 </button>
               )
             })}
-            <button
-              onClick={() => setPlaying((p) => !p)}
-              aria-label={playing ? 'Pause demo' : 'Play demo'}
-              className="ml-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-gray-100 bg-gray-50 text-gray-400 transition-colors hover:bg-white hover:text-gray-700"
-            >
-              {playing ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
-            </button>
           </div>
         </div>
 
         {/* Stage */}
-        <div className="relative h-[340px] sm:h-[370px] bg-gradient-to-b from-white to-orange-50/30 overflow-hidden">
+        <div className="relative h-[390px] sm:h-[370px] bg-gradient-to-b from-white to-orange-50/30 overflow-hidden">
           <Scene1 active={sceneIdx === 0} progress={sceneIdx === 0 ? progress : 0} />
           <Scene2 active={sceneIdx === 1} progress={sceneIdx === 1 ? progress : 0} />
           <Scene3 active={sceneIdx === 2} progress={sceneIdx === 2 ? progress : 0} />
@@ -143,17 +143,17 @@ function PresenterNarration({ sceneIdx, progress }: { sceneIdx: number; progress
   const mood = getPresenterMood(sceneIdx, progress)
 
   return (
-    <div className="relative flex h-[144px] items-stretch gap-3 rounded-2xl border border-orange-100/80 bg-white/90 p-3 shadow-xl shadow-orange-200/30 backdrop-blur sm:h-[142px]">
+    <div className="relative flex min-h-[116px] sm:h-[142px] items-stretch gap-2.5 sm:gap-3 rounded-2xl border border-orange-100/80 bg-white/90 p-2.5 sm:p-3 shadow-xl shadow-orange-200/30 backdrop-blur">
       <div className="relative flex shrink-0 items-end">
         <AnimatedPresenter mood={mood} />
       </div>
 
       <div
-        className="relative h-full flex-1 overflow-hidden rounded-2xl rounded-bl-md border border-orange-100 bg-white px-3.5 py-2.5 shadow-sm"
+        className="relative flex-1 min-w-0 overflow-hidden rounded-2xl rounded-bl-md border border-orange-100 bg-white px-3 py-2 sm:px-3.5 sm:py-2.5 shadow-sm"
       >
         <span className="absolute -left-2 bottom-2 h-4 w-4 rotate-45 border-b border-l border-orange-100 bg-white/95" />
         <p className="text-[11px] font-bold uppercase tracking-wider text-[#FF6B35]">Live walkthrough</p>
-        <p className="mt-1 text-[11px] font-semibold leading-snug text-gray-700 sm:text-xs sm:leading-relaxed">
+        <p className="mt-1 text-xs font-semibold leading-snug text-gray-700 sm:leading-relaxed">
           {note}
         </p>
       </div>
@@ -199,7 +199,7 @@ function AnimatedPresenter({ mood }: { mood: PresenterMood }) {
   // mood prop changes, so the expression tracks the scene progress.
   return (
     <div
-      className="relative h-24 w-24 overflow-hidden rounded-2xl border-2 border-white bg-white shadow-lg shadow-orange-200/45 sm:h-[108px] sm:w-[108px] transition-shadow duration-500"
+      className="relative h-20 w-20 overflow-hidden rounded-2xl border-2 border-white bg-white shadow-lg shadow-orange-200/45 sm:h-[108px] sm:w-[108px] transition-shadow duration-500"
       aria-label={`InvoiceChaser product guide, ${mood} expression`}
       role="img"
     >
@@ -245,10 +245,10 @@ function Scene1({ active, progress }: { active: boolean; progress: number }) {
   const extracted = progress > 0.82
   return (
     <SceneFrame active={active}>
-      <div className="absolute inset-0 flex flex-col items-center justify-center p-5 sm:p-8">
+      <div className="absolute inset-0 flex flex-col items-center justify-center p-3.5 sm:p-8">
         {/* Drop zone */}
         <div
-          className="relative w-full max-w-md border-2 border-dashed rounded-2xl px-5 py-7 transition-all duration-300"
+          className="relative w-full max-w-md border-2 border-dashed rounded-2xl px-3.5 py-5 sm:px-5 sm:py-7 transition-all duration-300"
           style={{
             borderColor: progress > 0.45 ? '#FF6B35' : '#fed7aa',
             background: progress > 0.45 ? 'rgba(255,107,53,0.06)' : 'rgba(255,237,213,0.4)',
@@ -274,15 +274,15 @@ function Scene1({ active, progress }: { active: boolean; progress: number }) {
           <div className="flex flex-col items-center justify-center gap-3 min-h-[120px]">
             {filenameAppears ? (
               <>
-                <div className="flex items-center gap-3 bg-white border border-orange-200 rounded-xl px-4 py-3 shadow-sm">
-                  <div className="w-9 h-9 rounded-lg bg-orange-100 flex items-center justify-center">
+                <div className="flex items-center gap-2.5 sm:gap-3 bg-white border border-orange-200 rounded-xl px-3 sm:px-4 py-2.5 sm:py-3 shadow-sm max-w-full">
+                  <div className="w-8 h-8 sm:w-9 sm:h-9 rounded-lg bg-orange-100 flex items-center justify-center shrink-0">
                     <FileText className="w-4 h-4 text-[#FF6B35]" />
                   </div>
-                  <div className="text-left">
-                    <p className="text-sm font-bold text-gray-800">Invoice_Acme_INV-042.pdf</p>
+                  <div className="text-left min-w-0">
+                    <p className="text-xs sm:text-sm font-bold text-gray-800 truncate">Invoice_Acme_INV-042.pdf</p>
                     <p className="text-[11px] text-gray-400">182 KB · uploaded just now</p>
                   </div>
-                  <CheckCircle2 className="w-4 h-4 text-emerald-500 ml-2" />
+                  <CheckCircle2 className="w-4 h-4 text-emerald-500 ml-1 shrink-0" />
                 </div>
                 <div className="w-full max-w-[260px] mt-1">
                   <div className="flex items-center justify-between text-[10px] font-semibold text-gray-500 mb-1">
@@ -346,22 +346,22 @@ function Scene2({ active, progress }: { active: boolean; progress: number }) {
   const shown = DRAFT_BODY.slice(0, Math.floor(draftProgress * DRAFT_BODY.length))
   return (
     <SceneFrame active={active}>
-      <div className="absolute inset-0 p-5 sm:p-6 flex flex-col">
-        <div className="mb-3 inline-flex w-fit items-center gap-1.5 rounded-full border border-violet-100 bg-violet-50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-violet-700">
+      <div className="absolute inset-0 p-3.5 sm:p-6 flex flex-col">
+        <div className="mb-2.5 sm:mb-3 inline-flex w-fit items-center gap-1.5 rounded-full border border-violet-100 bg-violet-50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-violet-700">
           <Sparkles className="h-3 w-3" />
           AI automatic: draft prepared
         </div>
         <div className="bg-white border border-gray-100 rounded-2xl shadow-sm overflow-hidden flex-1 flex flex-col">
-          <div className="px-4 py-2.5 bg-gradient-to-r from-violet-50 to-orange-50 border-b border-violet-100/60 flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Sparkles className="w-3.5 h-3.5 text-violet-500" />
-              <p className="text-[11px] font-bold text-violet-700 tracking-widest">APPROVAL REQUIRED</p>
+          <div className="px-3.5 sm:px-4 py-2.5 bg-gradient-to-r from-violet-50 to-orange-50 border-b border-violet-100/60 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <Sparkles className="w-3.5 h-3.5 text-violet-500 shrink-0" />
+              <p className="text-[11px] font-bold text-violet-700 tracking-wider truncate">APPROVAL REQUIRED</p>
             </div>
-            <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200/60 rounded-full px-2 py-0.5">
+            <span className="shrink-0 text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200/60 rounded-full px-2 py-0.5">
               LEVEL 1
             </span>
           </div>
-          <div className="p-4 flex-1 text-[11px] text-gray-600 leading-relaxed overflow-hidden">
+          <div className="p-3.5 sm:p-4 flex-1 text-xs text-gray-600 leading-relaxed overflow-hidden">
             {draftReady ? (
               <>
                 <p className="text-xs font-bold text-gray-800 mb-1">To: billing@acme.com</p>
@@ -374,22 +374,22 @@ function Scene2({ active, progress }: { active: boolean; progress: number }) {
               </pre>
             )}
           </div>
-          <div className="px-4 py-3 border-t border-gray-100 flex items-center justify-end gap-2 relative">
-            <button className="text-xs font-bold text-gray-500 px-3 py-1.5 rounded-lg hover:bg-gray-50">Edit</button>
-            <button className="text-xs font-bold text-gray-500 px-3 py-1.5 rounded-lg hover:bg-gray-50">Reject</button>
+          <div className="px-3 sm:px-4 py-2.5 sm:py-3 border-t border-gray-100 flex items-center justify-end gap-1.5 sm:gap-2 relative" aria-hidden="true">
+            <span className="text-xs font-bold text-gray-500 px-2.5 py-1.5 rounded-lg">Edit</span>
+            <span className="text-xs font-bold text-gray-500 px-2.5 py-1.5 rounded-lg">Reject</span>
             <div
               className="relative inline-flex"
               style={{ transform: isClicking ? 'scale(0.95)' : 'scale(1)', transition: 'transform 120ms' }}
             >
-              <button
-                className="text-xs font-bold text-white px-4 py-1.5 rounded-lg shadow-md shadow-emerald-200/40 flex items-center gap-1.5"
+              <span
+                className="text-xs font-bold text-white px-3.5 py-1.5 rounded-lg shadow-md shadow-emerald-200/40 flex items-center gap-1.5 whitespace-nowrap"
                 style={{
                   background: sent ? 'linear-gradient(135deg,#10b981,#059669)' : 'linear-gradient(135deg,#10b981,#34d399)',
                 }}
               >
                 {sent ? <CheckCircle2 className="w-3.5 h-3.5" /> : <Send className="w-3 h-3" />}
                 {sent ? 'Sent' : 'Approve & send'}
-              </button>
+              </span>
             </div>
           </div>
         </div>
@@ -440,20 +440,20 @@ function Scene3({ active, progress }: { active: boolean; progress: number }) {
   const escalated = progress > 0.82
   return (
     <SceneFrame active={active}>
-      <div className="absolute inset-0 p-5 sm:p-6 flex flex-col gap-3">
+      <div className="absolute inset-0 p-3.5 sm:p-6 flex flex-col gap-2.5 sm:gap-3">
         <div className="flex items-center gap-2">
-          <AlertCircle className="w-4 h-4 text-amber-500" />
+          <AlertCircle className="w-4 h-4 text-amber-500 shrink-0" />
           <p className="text-xs font-bold text-gray-700 font-[family-name:var(--font-heading)]">CLIENT PUSHBACK RECEIVED</p>
         </div>
 
-        <div className="self-start max-w-[86%] flex items-start gap-2 animate-fade-up">
+        <div className="self-start max-w-[95%] sm:max-w-[86%] flex items-start gap-2 animate-fade-up">
           <div className="w-7 h-7 rounded-full bg-gradient-to-br from-rose-500 to-red-500 flex items-center justify-center text-white shrink-0 mt-1 text-[10px] font-bold">
             SR
           </div>
-          <div className="flex-1 bg-white border border-rose-200/70 rounded-2xl rounded-tl-md px-3.5 py-2.5 shadow-md shadow-rose-100/50">
-            <div className="flex items-center justify-between mb-1">
-              <p className="text-[10px] font-bold text-rose-700 tracking-wider">CLIENT REPLY · DISPUTED</p>
-              <span className="text-[10px] text-gray-400">just now</span>
+          <div className="flex-1 min-w-0 bg-white border border-rose-200/70 rounded-2xl rounded-tl-md px-3 py-2 sm:px-3.5 sm:py-2.5 shadow-md shadow-rose-100/50">
+            <div className="flex items-center justify-between gap-2 mb-1">
+              <p className="text-[10px] font-bold text-rose-700 tracking-wider truncate">CLIENT REPLY · DISPUTED</p>
+              <span className="text-[10px] text-gray-400 shrink-0">just now</span>
             </div>
             <p className="text-[11px] text-gray-700 leading-relaxed">
               We do not approve this invoice as submitted. Please clarify the late fee and contract terms.
@@ -461,32 +461,32 @@ function Scene3({ active, progress }: { active: boolean; progress: number }) {
           </div>
         </div>
 
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
           {[
             ['Sent', 'Level 1 mail'],
             ['Checked', scanDone ? 'Dispute found' : 'Scanning'],
             ['Calculated', scanDone ? '$225 fee' : '...'],
           ].map(([label, value], i) => (
-            <div key={label} className="rounded-xl border border-gray-100 bg-white px-3 py-2 shadow-sm">
-              <p className="text-[9px] font-bold uppercase tracking-wider text-gray-400">{label}</p>
-              <p className={`mt-1 text-[11px] font-bold ${scanDone || i === 0 ? 'text-gray-800' : 'text-gray-400'}`}>{value}</p>
+            <div key={label} className="rounded-xl border border-gray-100 bg-white px-2 sm:px-3 py-2 shadow-sm min-w-0">
+              <p className="text-[9px] font-bold uppercase tracking-wider text-gray-400 truncate">{label}</p>
+              <p className={`mt-0.5 text-[11px] font-bold truncate ${scanDone || i === 0 ? 'text-gray-800' : 'text-gray-400'}`}>{value}</p>
             </div>
           ))}
         </div>
 
         <div className="rounded-2xl border border-amber-200/60 bg-white shadow-sm overflow-hidden">
-          <div className="px-3.5 py-2 bg-gradient-to-r from-amber-50 to-orange-50 border-b border-amber-100/60 flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Sparkles className="w-3.5 h-3.5 text-amber-600" />
-              <p className="text-[10px] font-bold text-amber-700 tracking-widest">AI AUTOMATIC: FIRMER DRAFT READY</p>
+          <div className="px-3 sm:px-3.5 py-2 bg-gradient-to-r from-amber-50 to-orange-50 border-b border-amber-100/60 flex items-center justify-between">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <Sparkles className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+              <p className="text-[10px] font-bold text-amber-700 tracking-wider truncate">AI AUTOMATIC: FIRMER DRAFT READY</p>
             </div>
           </div>
-          <div className="p-3 text-[11px] text-gray-600 leading-relaxed">
+          <div className="p-2.5 sm:p-3 text-[11px] text-gray-600 leading-relaxed">
             {draftReady ? (
               <>
-                <p>"Per our agreement, payment of <span className="font-bold">$5,000</span> was due 45 days ago. A late fee of <span className="font-bold">$225</span> has accrued..."</p>
-                <p className="text-[10px] text-gray-400 mt-2 flex items-center gap-1.5">
-                  <ArrowRight className="w-3 h-3" /> Tone hardened · Late fees calculated · Awaiting your choice
+                <p>&ldquo;Per our agreement, payment of <span className="font-bold">$5,000</span> was due 45 days ago. A late fee of <span className="font-bold">$225</span> has accrued...&rdquo;</p>
+                <p className="text-[10px] text-gray-400 mt-1.5 flex items-center gap-1.5">
+                  <ArrowRight className="w-3 h-3 shrink-0" /> Tone hardened · Late fees calculated
                 </p>
               </>
             ) : (
@@ -500,13 +500,13 @@ function Scene3({ active, progress }: { active: boolean; progress: number }) {
           </div>
         </div>
 
-        <div className="mt-auto flex items-center justify-between rounded-2xl border border-gray-100 bg-white px-4 py-3 shadow-sm">
-          <div className="flex items-center gap-2">
-            <Mail className="w-4 h-4 text-amber-600" />
-            <p className="text-[11px] font-semibold text-gray-600">You decide whether this gets firmer.</p>
+        <div className="mt-auto flex items-center justify-between gap-2 rounded-2xl border border-gray-100 bg-white px-3 sm:px-4 py-2.5 sm:py-3 shadow-sm" aria-hidden="true">
+          <div className="flex items-center gap-2 min-w-0">
+            <Mail className="w-4 h-4 text-amber-600 shrink-0" />
+            <p className="text-[11px] font-semibold text-gray-600 leading-snug">You decide whether this gets firmer.</p>
           </div>
-          <button
-            className="relative rounded-lg px-4 py-2 text-xs font-bold text-white shadow-md shadow-amber-200/50"
+          <span
+            className="relative shrink-0 rounded-lg px-3.5 py-2 text-xs font-bold text-white shadow-md shadow-amber-200/50 whitespace-nowrap"
             style={{
               background: escalated ? 'linear-gradient(135deg,#f59e0b,#d97706)' : 'linear-gradient(135deg,#FF6B35,#FF8F65)',
               transform: isClicking ? 'scale(0.95)' : 'scale(1)',
@@ -514,7 +514,7 @@ function Scene3({ active, progress }: { active: boolean; progress: number }) {
             }}
           >
             {escalated ? 'Escalated' : 'Escalate'}
-          </button>
+          </span>
         </div>
 
         {draftReady && !escalated && (
@@ -543,21 +543,21 @@ function Scene4({ active, progress }: { active: boolean; progress: number }) {
   const resolved = progress > 0.84
   return (
     <SceneFrame active={active}>
-      <div className="absolute inset-0 p-5 sm:p-6 flex flex-col gap-3">
-        <div className="self-end max-w-[72%] bg-gray-100 text-xs text-gray-600 px-3 py-2 rounded-2xl rounded-br-md">
+      <div className="absolute inset-0 p-3.5 sm:p-6 flex flex-col gap-2.5 sm:gap-3">
+        <div className="self-end max-w-[85%] sm:max-w-[72%] bg-gray-100 text-xs text-gray-600 px-3 py-2 rounded-2xl rounded-br-md">
           <p className="text-[9px] font-bold text-gray-400 mb-0.5">YOU · 2 DAYS AGO</p>
           Formal reminder - Invoice #INV-042
         </div>
 
         {replyVisible && (
-          <div className="self-start max-w-[82%] flex items-start gap-2 animate-fade-up">
+          <div className="self-start max-w-[92%] sm:max-w-[82%] flex items-start gap-2 animate-fade-up">
             <div className="w-7 h-7 rounded-full bg-gradient-to-br from-sky-500 to-blue-500 flex items-center justify-center text-white shrink-0 mt-1 text-[10px] font-bold">
               SR
             </div>
-            <div className="flex-1 bg-white border border-sky-200/60 rounded-2xl rounded-tl-md px-3.5 py-2.5 shadow-md shadow-sky-100/50">
-              <div className="flex items-center justify-between mb-1">
-                <p className="text-[10px] font-bold text-sky-700 tracking-wider">CLIENT REPLY · INBOUND</p>
-                <span className="text-[10px] text-gray-400">just now</span>
+            <div className="flex-1 min-w-0 bg-white border border-sky-200/60 rounded-2xl rounded-tl-md px-3 py-2 sm:px-3.5 sm:py-2.5 shadow-md shadow-sky-100/50">
+              <div className="flex items-center justify-between gap-2 mb-1">
+                <p className="text-[10px] font-bold text-sky-700 tracking-wider truncate">CLIENT REPLY · INBOUND</p>
+                <span className="text-[10px] text-gray-400 shrink-0">just now</span>
               </div>
               <p className="text-[11px] text-gray-700 leading-relaxed">
                 Payment went through this morning. Thanks for your patience.
@@ -567,9 +567,9 @@ function Scene4({ active, progress }: { active: boolean; progress: number }) {
         )}
 
         {timelineVisible && (
-          <div className="rounded-2xl border border-violet-100 bg-white p-3 shadow-sm animate-fade-up">
+          <div className="rounded-2xl border border-violet-100 bg-white p-2.5 sm:p-3 shadow-sm animate-fade-up">
             <div className="flex items-start gap-2.5">
-              <div className="w-8 h-8 rounded-xl bg-violet-50 flex items-center justify-center text-violet-600">
+              <div className="w-8 h-8 rounded-xl bg-violet-50 flex items-center justify-center text-violet-600 shrink-0">
                 <Inbox className="w-4 h-4" />
               </div>
               <div className="flex-1 min-w-0">
@@ -582,13 +582,13 @@ function Scene4({ active, progress }: { active: boolean; progress: number }) {
           </div>
         )}
 
-        <div className="mt-auto flex items-center justify-between rounded-2xl border border-gray-100 bg-white px-4 py-3 shadow-sm">
-          <div className="flex items-center gap-2">
-            <MessageSquare className="w-4 h-4 text-emerald-600" />
-            <p className="text-[11px] font-semibold text-gray-600">Close the loop only when you are satisfied.</p>
+        <div className="mt-auto flex items-center justify-between gap-2 rounded-2xl border border-gray-100 bg-white px-3 sm:px-4 py-2.5 sm:py-3 shadow-sm" aria-hidden="true">
+          <div className="flex items-center gap-2 min-w-0">
+            <MessageSquare className="w-4 h-4 text-emerald-600 shrink-0" />
+            <p className="text-[11px] font-semibold text-gray-600 leading-snug">Close the loop only when you are satisfied.</p>
           </div>
-          <button
-            className="relative rounded-lg px-4 py-2 text-xs font-bold text-white shadow-md shadow-emerald-200/50"
+          <span
+            className="relative shrink-0 rounded-lg px-3.5 py-2 text-xs font-bold text-white shadow-md shadow-emerald-200/50 whitespace-nowrap"
             style={{
               background: resolved ? 'linear-gradient(135deg,#10b981,#059669)' : 'linear-gradient(135deg,#10b981,#34d399)',
               transform: isClicking ? 'scale(0.95)' : 'scale(1)',
@@ -596,7 +596,7 @@ function Scene4({ active, progress }: { active: boolean; progress: number }) {
             }}
           >
             {resolved ? 'Resolved' : 'Mark resolved'}
-          </button>
+          </span>
         </div>
 
         {timelineVisible && !resolved && (
