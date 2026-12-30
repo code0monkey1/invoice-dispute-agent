@@ -7,7 +7,7 @@ export default function Layout({ children }: { children: ReactNode }) {
   const { user, isGuest, signOut } = useAuth()
 
   return (
-    <div className="min-h-screen bg-mesh noise text-ink">
+    <div className="min-h-screen bg-mesh text-ink">
       <header className="sticky top-0 z-50 bg-white/75 backdrop-blur-xl border-b border-orange-100/70">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
           <Link to="/dashboard" className="flex items-center gap-3 group">

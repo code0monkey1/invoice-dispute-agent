@@ -1,26 +1,31 @@
 import { lazy, Suspense, useEffect } from 'react'
 import { Routes, Route, Navigate } from 'react-router-dom'
-import Layout from './components/Layout'
 import LandingPage from './components/LandingPage'
-import GoogleCallback from './pages/GoogleCallback'
 import { useAuth } from './contexts/auth'
 import { warmServer } from './hooks/warmServer'
 import { whenIdle } from './whenIdle'
 
-// Signed-in screens load on demand, so the landing page doesn't download them
-// (the invoice generator alone carries a 1.5 MB PDF library).
+// Signed-in screens and OAuth callback load on demand, so the landing page
+// downloads only what it needs to paint and hydrate.
+const loadLayout = () => import('./components/Layout')
 const loadDashboard = () => import('./components/Dashboard')
 const loadChatPanel = () => import('./components/ChatPanel')
+const Layout = lazy(loadLayout)
+const GoogleCallback = lazy(() => import('./pages/GoogleCallback'))
 const Dashboard = lazy(loadDashboard)
 const ChatPanel = lazy(loadChatPanel)
 const InvoiceGeneratorPage = lazy(() =>
   import('./components/invoice-generator/InvoiceGeneratorPage').then((m) => ({ default: m.InvoiceGeneratorPage })))
 
+const loadingFallback = <p role="status" className="text-[16px] text-muted">Loading…</p>
+
 function Screen({ children }: { children: React.ReactNode }) {
   return (
-    <Layout>
-      <Suspense fallback={<p role="status" className="text-[16px] text-muted">Loading…</p>}>{children}</Suspense>
-    </Layout>
+    <Suspense fallback={loadingFallback}>
+      <Layout>
+        <Suspense fallback={loadingFallback}>{children}</Suspense>
+      </Layout>
+    </Suspense>
   )
 }
 
@@ -34,10 +39,14 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
 function App() {
   const { user, loading } = useAuth()
 
-  // Fetch the likely next screen, and wake the server, while the visitor reads.
+  // Fetch the likely next screen, and wake the server, once load finishes and
+  // the browser is idle.
   const signedIn = Boolean(user)
   useEffect(() => whenIdle(() => {
-    if (!signedIn) warmServer()
+    if (!signedIn) {
+      warmServer()
+      void loadLayout().catch(() => {})
+    }
     void (signedIn ? loadChatPanel() : loadDashboard()).catch(() => {})
   }), [signedIn])
 
@@ -48,7 +57,9 @@ function App() {
       <Route path="/" element={
         user ? <Navigate to="/dashboard" replace /> : <LandingPage />
       } />
-      <Route path="/auth/google/callback" element={<GoogleCallback />} />
+      <Route path="/auth/google/callback" element={
+        <Suspense fallback={loadingFallback}><GoogleCallback /></Suspense>
+      } />
       <Route path="/dashboard" element={
         <ProtectedRoute>
           <Screen><Dashboard /></Screen>

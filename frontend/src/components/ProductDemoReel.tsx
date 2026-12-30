@@ -19,33 +19,64 @@ const PRESENTER_PHOTOS: Record<PresenterMood, string> = {
   celebrate: '/presenter/woman-happy.jpg',
 }
 
+const PROGRESS_TICK_MS = 100
+
 export default function ProductDemoReel() {
   const [sceneIdx, setSceneIdx] = useState(0)
-  const [playing, setPlaying] = useState(true)
+  // main.tsx skips hydration when prefers-reduced-motion matches, so reading it
+  // here matches SSR for normal visitors and starts paused for reduced motion.
+  const [playing, setPlaying] = useState(
+    () => typeof window === 'undefined' || !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches,
+  )
+  const [inView, setInView] = useState(true)
   const [progress, setProgress] = useState(0)
+  const rootRef = useRef<HTMLDivElement | null>(null)
   const rafRef = useRef<number | null>(null)
   const sceneStartRef = useRef<number>(0)
+  const lastPaintRef = useRef<number>(0)
+
+  // Pause the demo loop whenever it scrolls offscreen so below-the-fold
+  // reading and scrolling spend zero CPU on the hero animation.
+  useEffect(() => {
+    const el = rootRef.current
+    if (!el || typeof IntersectionObserver !== 'function') return
+    const observer = new IntersectionObserver(
+      (entries) => setInView(entries.some((e) => e.isIntersecting)),
+      { threshold: 0.05 },
+    )
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
 
   useEffect(() => {
-    if (!playing) {
+    if (!playing || !inView) {
       if (rafRef.current) cancelAnimationFrame(rafRef.current)
       return
     }
     sceneStartRef.current = performance.now()
+    lastPaintRef.current = sceneStartRef.current
     const tick = (t: number) => {
+      if (document.hidden) {
+        rafRef.current = requestAnimationFrame(tick)
+        return
+      }
       const elapsed = t - sceneStartRef.current
       const dur = SCENES[sceneIdx].duration
       const p = Math.min(1, elapsed / dur)
-      setProgress(p)
       if (p >= 1) {
+        setProgress(0)
         setSceneIdx((i) => (i + 1) % SCENES.length)
-      } else {
-        rafRef.current = requestAnimationFrame(tick)
+        return
       }
+      if (t - lastPaintRef.current >= PROGRESS_TICK_MS) {
+        lastPaintRef.current = t
+        setProgress(p)
+      }
+      rafRef.current = requestAnimationFrame(tick)
     }
     rafRef.current = requestAnimationFrame(tick)
     return () => { if (rafRef.current) cancelAnimationFrame(rafRef.current) }
-  }, [sceneIdx, playing])
+  }, [sceneIdx, playing, inView])
 
   const goTo = (i: number) => {
     setSceneIdx(i)
@@ -53,7 +84,7 @@ export default function ProductDemoReel() {
   }
 
   return (
-    <div className="relative w-full min-w-0 max-w-[620px] mx-auto contain-layout">
+    <div ref={rootRef} className="relative w-full min-w-0 max-w-[620px] mx-auto contain-layout">
       {/* Subtle ambient glow */}
       <div className="pointer-events-none hidden sm:block absolute -inset-6 bg-gradient-to-br from-[#FF6B35]/15 via-violet-300/10 to-teal-300/10 blur-3xl rounded-[40px]" />
 
@@ -116,7 +147,7 @@ export default function ProductDemoReel() {
                     <span className="absolute inset-x-2 bottom-1 h-0.5 overflow-hidden rounded-full bg-orange-100">
                       <span
                         className="block h-full rounded-full bg-gradient-to-r from-[#FF6B35] to-[#FF8F65]"
-                        style={{ width: `${progress * 100}%`, transition: 'width 50ms linear' }}
+                        style={{ width: `${progress * 100}%`, transition: 'width 110ms linear' }}
                       />
                     </span>
                   )}
@@ -126,12 +157,12 @@ export default function ProductDemoReel() {
           </div>
         </div>
 
-        {/* Stage */}
+        {/* Stage — mount only the active scene to keep initial HTML and DOM minimal */}
         <div className="relative h-[390px] sm:h-[370px] bg-gradient-to-b from-white to-orange-50/30 overflow-hidden">
-          <Scene1 active={sceneIdx === 0} progress={sceneIdx === 0 ? progress : 0} />
-          <Scene2 active={sceneIdx === 1} progress={sceneIdx === 1 ? progress : 0} />
-          <Scene3 active={sceneIdx === 2} progress={sceneIdx === 2 ? progress : 0} />
-          <Scene4 active={sceneIdx === 3} progress={sceneIdx === 3 ? progress : 0} />
+          {sceneIdx === 0 && <Scene1 progress={progress} />}
+          {sceneIdx === 1 && <Scene2 progress={progress} />}
+          {sceneIdx === 2 && <Scene3 progress={progress} />}
+          {sceneIdx === 3 && <Scene4 progress={progress} />}
         </div>
       </div>
     </div>
@@ -210,6 +241,7 @@ function AnimatedPresenter({ mood }: { mood: PresenterMood }) {
         width={108}
         height={108}
         loading="eager"
+        fetchPriority="high"
         decoding="async"
         referrerPolicy="no-referrer"
         className="h-full w-full object-cover"
@@ -221,16 +253,9 @@ function AnimatedPresenter({ mood }: { mood: PresenterMood }) {
 
 // ─── Scene wrappers ────────────────────────────────────────────────────────────
 
-function SceneFrame({ active, children }: { active: boolean; children: React.ReactNode }) {
+function SceneFrame({ children }: { children: React.ReactNode }) {
   return (
-    <div
-      className="absolute inset-0 transition-opacity duration-500"
-      style={{
-        opacity: active ? 1 : 0,
-        pointerEvents: active ? 'auto' : 'none',
-      }}
-      aria-hidden={!active}
-    >
+    <div className="absolute inset-0">
       {children}
     </div>
   )
@@ -238,13 +263,13 @@ function SceneFrame({ active, children }: { active: boolean; children: React.Rea
 
 // ─── 1: Drop invoice ──────────────────────────────────────────────────────────
 
-function Scene1({ active, progress }: { active: boolean; progress: number }) {
+function Scene1({ progress }: { progress: number }) {
   const dropFraction = Math.min(1, progress / 0.45)
   const filenameAppears = progress > 0.5
   const readingProgress = Math.max(0, Math.min(1, (progress - 0.55) / 0.4))
   const extracted = progress > 0.82
   return (
-    <SceneFrame active={active}>
+    <SceneFrame>
       <div className="absolute inset-0 flex flex-col items-center justify-center p-3.5 sm:p-8">
         {/* Drop zone */}
         <div
@@ -337,7 +362,7 @@ function Scene1({ active, progress }: { active: boolean; progress: number }) {
 
 // ─── 2: Approve mail ──────────────────────────────────────────────────────────
 
-function Scene2({ active, progress }: { active: boolean; progress: number }) {
+function Scene2({ progress }: { progress: number }) {
   const draftProgress = Math.max(0, Math.min(1, progress / 0.48))
   const draftReady = progress > 0.5
   const cursorProgress = Math.max(0, Math.min(1, (progress - 0.56) / 0.2))
@@ -345,7 +370,7 @@ function Scene2({ active, progress }: { active: boolean; progress: number }) {
   const sent = progress > 0.8
   const shown = DRAFT_BODY.slice(0, Math.floor(draftProgress * DRAFT_BODY.length))
   return (
-    <SceneFrame active={active}>
+    <SceneFrame>
       <div className="absolute inset-0 p-3.5 sm:p-6 flex flex-col">
         <div className="mb-2.5 sm:mb-3 inline-flex w-fit items-center gap-1.5 rounded-full border border-violet-100 bg-violet-50 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-violet-700">
           <Sparkles className="h-3 w-3" />
@@ -432,14 +457,14 @@ Could you let me know when I can expect payment? Happy to resend the invoice or 
 Best,
 Alex`
 
-function Scene3({ active, progress }: { active: boolean; progress: number }) {
+function Scene3({ progress }: { progress: number }) {
   const scanDone = progress > 0.16
   const draftReady = progress > 0.42
   const cursorProgress = Math.max(0, Math.min(1, (progress - 0.58) / 0.2))
   const isClicking = progress > 0.7 && progress < 0.8
   const escalated = progress > 0.82
   return (
-    <SceneFrame active={active}>
+    <SceneFrame>
       <div className="absolute inset-0 p-3.5 sm:p-6 flex flex-col gap-2.5 sm:gap-3">
         <div className="flex items-center gap-2">
           <AlertCircle className="w-4 h-4 text-amber-500 shrink-0" />
@@ -535,14 +560,14 @@ function Scene3({ active, progress }: { active: boolean; progress: number }) {
 
 // ─── 4: Mark resolved if needed ──────────────────────────────────────────────
 
-function Scene4({ active, progress }: { active: boolean; progress: number }) {
+function Scene4({ progress }: { progress: number }) {
   const replyVisible = progress > 0.16
   const timelineVisible = progress > 0.38
   const cursorProgress = Math.max(0, Math.min(1, (progress - 0.58) / 0.22))
   const isClicking = progress > 0.72 && progress < 0.82
   const resolved = progress > 0.84
   return (
-    <SceneFrame active={active}>
+    <SceneFrame>
       <div className="absolute inset-0 p-3.5 sm:p-6 flex flex-col gap-2.5 sm:gap-3">
         <div className="self-end max-w-[85%] sm:max-w-[72%] bg-gray-100 text-xs text-gray-600 px-3 py-2 rounded-2xl rounded-br-md">
           <p className="text-[9px] font-bold text-gray-400 mb-0.5">YOU · 2 DAYS AGO</p>

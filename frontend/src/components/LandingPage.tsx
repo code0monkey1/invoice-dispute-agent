@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { lazy, Suspense, useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../contexts/auth'
 import {
@@ -7,7 +7,10 @@ import {
   Sparkles, Eye, Users, TrendingUp, Play, FileText, FilePlus, XCircle, X
 } from 'lucide-react'
 import ProductDemoReel from './ProductDemoReel'
-import { GuestModal } from './landing/GuestModal'
+
+const loadGuestModal = () =>
+  import('./landing/GuestModal').then((m) => ({ default: m.GuestModal }))
+const GuestModal = lazy(loadGuestModal)
 
 
 // ─── Feature Cards ───────────────────────────────────────────────────────────
@@ -137,21 +140,21 @@ const testimonials = [
     role: 'Brand designer, freelance',
     location: 'Portland, OR',
     quote: 'I used to dread the "second reminder" email — staring at a draft for an hour and still sending something awkward. Now I just upload the PDF, the agent writes it, I tweak a word or two, hit approve. Three of my late clients paid within a week.',
-    photo: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=200&h=200&fit=facearea&facepad=2&q=80&auto=format',
+    photo: 'https://images.unsplash.com/photo-1573496359142-b8d87734a5a2?w=88&h=88&fit=facearea&facepad=2&fm=webp&q=75&auto=format',
   },
   {
     name: 'Daniel Okafor',
     role: 'Co-founder, two-person studio',
     location: 'London, UK',
     quote: 'A client owed us £8,400 for 90 days. Their accounts team kept saying "next week". InvoiceChaser drafted a formal demand with the late-fee math already done, then prepared the small-claims notice. We never had to file — they paid two days after the demand went out.',
-    photo: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=200&h=200&fit=facearea&facepad=2&q=80&auto=format',
+    photo: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=88&h=88&fit=facearea&facepad=2&fm=webp&q=75&auto=format',
   },
   {
     name: 'Priya Raman',
     role: 'Independent consultant',
     location: 'Singapore',
     quote: 'What sold me is that nothing goes out from a "noreply" — every reminder is from my own Gmail, in my own thread. My clients reply like normal. I just don\'t have to be the one writing the awkward part anymore.',
-    photo: 'https://images.unsplash.com/photo-1580489944761-15a19d654956?w=200&h=200&fit=facearea&facepad=2&q=80&auto=format',
+    photo: 'https://images.unsplash.com/photo-1580489944761-15a19d654956?w=88&h=88&fit=facearea&facepad=2&fm=webp&q=75&auto=format',
   },
 ]
 
@@ -245,7 +248,7 @@ export default function LandingPage() {
   }
 
   return (
-    <div className="min-h-screen bg-mesh noise overflow-x-hidden">
+    <div className="min-h-screen bg-mesh overflow-x-hidden">
       {/* ──── Navbar ──── */}
       <nav className="sticky top-0 z-50 bg-white/70 backdrop-blur-xl border-b border-orange-100/60">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -279,8 +282,8 @@ export default function LandingPage() {
 
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid lg:grid-cols-2 gap-10 lg:gap-16 items-center">
-            {/* Left — Copy */}
-            <div className="min-w-0 animate-fade-up">
+            {/* Left — Copy (no opacity-0 entrance animation so LCP paints immediately) */}
+            <div className="min-w-0">
               <div className="inline-flex items-center gap-2 text-xs font-bold text-[#FF6B35] bg-orange-50 px-3.5 py-2 rounded-full border border-orange-200/60 mb-5 sm:mb-6">
                 <Sparkles className="w-3.5 h-3.5 shrink-0" />
                 AI-POWERED PAYMENT RECOVERY
@@ -310,6 +313,8 @@ export default function LandingPage() {
               <div className="flex flex-col sm:flex-row sm:flex-wrap gap-3 mb-8 sm:mb-10">
                 <button
                   onClick={() => setShowGuestModal(true)}
+                  onPointerEnter={() => void loadGuestModal()}
+                  onFocus={() => void loadGuestModal()}
                   className="inline-flex items-center justify-center gap-2.5 min-h-[48px] bg-gradient-to-r from-[#FF6B35] to-[#FF8F65] hover:from-[#F2551C] hover:to-[#FF6B35] text-white text-sm font-bold rounded-xl px-7 py-3.5 shadow-lg shadow-orange-300/40 hover:shadow-orange-400/60 transition-all font-[family-name:var(--font-heading)] group"
                 >
                   <Play className="w-4 h-4 group-hover:scale-110 transition-transform" />
@@ -347,8 +352,8 @@ export default function LandingPage() {
               </div>
             </div>
 
-            {/* Right — Product demo reel (auto-playing walkthrough) */}
-            <div className="min-w-0 w-full animate-fade-up" style={{ animationDelay: '300ms' }}>
+            {/* Right — Product demo reel (auto-playing walkthrough, paints on frame 0) */}
+            <div className="min-w-0 w-full">
               <ProductDemoReel />
             </div>
           </div>
@@ -376,7 +381,7 @@ export default function LandingPage() {
       </section>
 
       {/* ──── Situation Selector ──── */}
-      <section className="py-20 bg-white/35 border-b border-orange-100/50">
+      <section className="py-20 bg-white/35 border-b border-orange-100/50 cv-auto">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid lg:grid-cols-[0.9fr_1.1fr] gap-10 items-center">
             <div className="animate-fade-up">
@@ -433,7 +438,7 @@ export default function LandingPage() {
       </section>
 
       {/* ──── How It Works ──── */}
-      <section className="py-24">
+      <section className="py-24 cv-auto">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center mb-16 animate-fade-up">
             <span className="inline-flex items-center gap-1.5 text-xs font-bold text-teal-600 bg-teal-50 px-3 py-1.5 rounded-full border border-teal-200/60 mb-4">
@@ -467,7 +472,7 @@ export default function LandingPage() {
       </section>
 
       {/* ──── Features Grid ──── */}
-      <section className="py-24 bg-gradient-to-b from-white/40 to-transparent">
+      <section className="py-24 bg-gradient-to-b from-white/40 to-transparent cv-auto">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center mb-16 animate-fade-up">
             <span className="inline-flex items-center gap-1.5 text-xs font-bold text-violet-600 bg-violet-50 px-3 py-1.5 rounded-full border border-violet-200/60 mb-4">
@@ -504,7 +509,7 @@ export default function LandingPage() {
       </section>
 
       {/* ──── Escalation Preview ──── */}
-      <section className="py-24">
+      <section className="py-24 cv-auto">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center mb-16 animate-fade-up">
             <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#FF6B35] bg-orange-50 px-3 py-1.5 rounded-full border border-orange-200/60 mb-4">
@@ -571,7 +576,7 @@ export default function LandingPage() {
       </section>
 
       {/* ──── Testimonials ──── */}
-      <section className="py-24 bg-gradient-to-b from-transparent to-white/30">
+      <section className="py-24 bg-gradient-to-b from-transparent to-white/30 cv-auto">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center mb-14 animate-fade-up">
             <span className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 bg-emerald-50 px-3 py-1.5 rounded-full border border-emerald-200/60 mb-4">
@@ -612,7 +617,10 @@ export default function LandingPage() {
                   <img
                     src={t.photo}
                     alt={t.name}
+                    width={44}
+                    height={44}
                     loading="lazy"
+                    decoding="async"
                     referrerPolicy="no-referrer"
                     className="w-11 h-11 rounded-full object-cover border-2 border-white shadow-md ring-1 ring-gray-100"
                   />
@@ -630,7 +638,7 @@ export default function LandingPage() {
       </section>
 
       {/* ──── Comparison ──── */}
-      <section className="py-16 sm:py-24 bg-gradient-to-b from-white/35 to-transparent">
+      <section className="py-16 sm:py-24 bg-gradient-to-b from-white/35 to-transparent cv-auto">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center mb-10 sm:mb-12 animate-fade-up">
             <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#FF6B35] bg-orange-50 px-3 py-1.5 rounded-full border border-orange-200/60 mb-4">
@@ -674,7 +682,7 @@ export default function LandingPage() {
       </section>
 
       {/* ──── FAQ ──── */}
-      <section id="faq" className="py-16 sm:py-24">
+      <section id="faq" className="py-16 sm:py-24 cv-auto">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center mb-10 sm:mb-12 animate-fade-up">
             <span className="inline-flex items-center gap-1.5 text-xs font-bold text-teal-700 bg-teal-50 px-3 py-1.5 rounded-full border border-teal-200/60 mb-4">
@@ -712,7 +720,7 @@ export default function LandingPage() {
       </section>
 
       {/* ──── CTA Section ──── */}
-      <section className="py-14 sm:py-24">
+      <section className="py-14 sm:py-24 cv-auto">
         <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 text-center animate-fade-up">
           <div className="on-dark bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900 rounded-3xl p-7 sm:p-12 md:p-16 relative overflow-hidden">
             {/* Decorative orbs */}
@@ -782,13 +790,15 @@ export default function LandingPage() {
 
       {/* ──── Guest Sign-In Modal ──── */}
       {showGuestModal && (
-        <GuestModal
-          name={guestName}
-          onNameChange={setGuestName}
-          onEnter={handleGuestEntry}
-          onGoogle={handleGoogleSignIn}
-          onClose={() => setShowGuestModal(false)}
-        />
+        <Suspense fallback={null}>
+          <GuestModal
+            name={guestName}
+            onNameChange={setGuestName}
+            onEnter={handleGuestEntry}
+            onGoogle={handleGoogleSignIn}
+            onClose={() => setShowGuestModal(false)}
+          />
+        </Suspense>
       )}
 
       {showStickyCta && !showGuestModal && (

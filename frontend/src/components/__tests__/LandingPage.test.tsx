@@ -54,7 +54,7 @@ describe('LandingPage', () => {
     renderLanding({ enterAsGuest });
 
     await userEvent.click(screen.getAllByRole('button', { name: /Try live demo/i })[0]);
-    const dialog = screen.getByRole('dialog', { name: 'Try the demo' });
+    const dialog = await screen.findByRole('dialog', { name: 'Try the demo' });
     expect(dialog).toBeInTheDocument();
 
     await userEvent.type(screen.getByRole('textbox', { name: 'Your name' }), 'Maya');
