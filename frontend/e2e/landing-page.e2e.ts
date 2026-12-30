@@ -36,6 +36,16 @@ test('the landing page walkthrough, scenarios, demo modal, and mobile layout wor
       await page.evaluate(() => document.fonts.ready)
       await expect(page.getByText('Stop chasing.')).toBeVisible()
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width)
+      // Neither the hero headline, CTAs, nor the walkthrough card may overflow the phone viewport.
+      const maxRight = await page.evaluate(() => {
+        const els = [
+          document.querySelector('h2'),
+          ...document.querySelectorAll('section:first-of-type button'),
+          document.querySelector('.contain-layout'),
+        ].filter((el): el is HTMLElement => Boolean(el))
+        return Math.max(...els.map(el => Math.round(el.getBoundingClientRect().right)))
+      })
+      expect(maxRight).toBeLessThanOrEqual(width)
     }
   })
 })

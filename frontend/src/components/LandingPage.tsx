@@ -278,22 +278,22 @@ export default function LandingPage() {
       </nav>
 
       {/* ──── Hero Section ──── */}
-      <section className="relative pt-16 pb-24 overflow-hidden">
+      <section className="relative pt-10 pb-16 sm:pt-16 sm:pb-24 overflow-hidden">
         {/* Background decorative elements */}
-        <div className="absolute top-20 -left-32 w-96 h-96 rounded-full bg-gradient-to-br from-[#FF6B35]/10 to-transparent blur-3xl" />
-        <div className="absolute bottom-0 -right-32 w-96 h-96 rounded-full bg-gradient-to-br from-teal-400/8 to-transparent blur-3xl" />
-        <div className="absolute top-40 right-20 w-64 h-64 rounded-full bg-gradient-to-br from-violet-400/6 to-transparent blur-3xl" />
+        <div className="pointer-events-none absolute top-20 -left-32 w-96 h-96 rounded-full bg-gradient-to-br from-[#FF6B35]/10 to-transparent blur-3xl" />
+        <div className="pointer-events-none absolute bottom-0 -right-32 w-96 h-96 rounded-full bg-gradient-to-br from-teal-400/8 to-transparent blur-3xl" />
+        <div className="pointer-events-none absolute top-40 right-20 w-64 h-64 rounded-full bg-gradient-to-br from-violet-400/6 to-transparent blur-3xl" />
 
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="grid lg:grid-cols-2 gap-16 items-center">
+          <div className="grid lg:grid-cols-2 gap-10 lg:gap-16 items-center">
             {/* Left — Copy */}
-            <div className="animate-fade-up">
-              <div className="inline-flex items-center gap-2 text-xs font-bold text-[#FF6B35] bg-orange-50 px-4 py-2 rounded-full border border-orange-200/60 mb-6">
-                <Sparkles className="w-3.5 h-3.5" />
+            <div className="min-w-0 animate-fade-up">
+              <div className="inline-flex items-center gap-2 text-xs font-bold text-[#FF6B35] bg-orange-50 px-3.5 py-2 rounded-full border border-orange-200/60 mb-5 sm:mb-6">
+                <Sparkles className="w-3.5 h-3.5 shrink-0" />
                 AI-POWERED PAYMENT RECOVERY
               </div>
 
-              <h2 className="text-5xl sm:text-6xl font-extrabold text-gray-900 font-[family-name:var(--font-heading)] tracking-tight leading-[1.1] mb-6">
+              <h2 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold text-gray-900 font-[family-name:var(--font-heading)] tracking-tight leading-[1.08] mb-5 sm:mb-6">
                 Stop chasing.
                 <br />
                 <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#FF6B35] to-[#FF8F65]">
@@ -301,11 +301,11 @@ export default function LandingPage() {
                 </span>
               </h2>
 
-              <p className="text-lg text-gray-500 leading-relaxed mb-6 max-w-lg">
+              <p className="text-base sm:text-lg text-gray-500 leading-relaxed mb-6 max-w-lg">
                 Turn an overdue invoice into an approved follow-up in under a minute. InvoiceChaser drafts the reminder, calculates the next escalation, and keeps every send under your control.
               </p>
 
-              <div className="grid sm:grid-cols-3 gap-2.5 mb-8 max-w-xl">
+              <div className="grid sm:grid-cols-3 gap-2.5 mb-7 sm:mb-8 max-w-xl">
                 {heroOutcomes.map((outcome) => (
                   <div key={outcome} className="flex items-start gap-2 rounded-xl bg-white/75 border border-orange-100/70 px-3 py-2.5 shadow-sm">
                     <CheckCircle2 className="w-4 h-4 text-emerald-500 mt-0.5 shrink-0" />
@@ -314,10 +314,10 @@ export default function LandingPage() {
                 ))}
               </div>
 
-              <div className="flex flex-wrap gap-3 mb-10">
+              <div className="flex flex-col sm:flex-row sm:flex-wrap gap-3 mb-8 sm:mb-10">
                 <button
                   onClick={() => setShowGuestModal(true)}
-                  className="inline-flex items-center gap-2.5 bg-gradient-to-r from-[#FF6B35] to-[#FF8F65] hover:from-[#F2551C] hover:to-[#FF6B35] text-white text-sm font-bold rounded-xl px-7 py-3.5 shadow-lg shadow-orange-300/40 hover:shadow-orange-400/60 transition-all font-[family-name:var(--font-heading)] group"
+                  className="inline-flex items-center justify-center gap-2.5 min-h-[48px] bg-gradient-to-r from-[#FF6B35] to-[#FF8F65] hover:from-[#F2551C] hover:to-[#FF6B35] text-white text-sm font-bold rounded-xl px-7 py-3.5 shadow-lg shadow-orange-300/40 hover:shadow-orange-400/60 transition-all font-[family-name:var(--font-heading)] group"
                 >
                   <Play className="w-4 h-4 group-hover:scale-110 transition-transform" />
                   Try live demo
@@ -325,7 +325,7 @@ export default function LandingPage() {
                 </button>
                 <button
                   onClick={handleGoogleSignIn}
-                  className="inline-flex items-center gap-2.5 bg-white hover:bg-gray-50 text-gray-700 text-sm font-bold rounded-xl px-6 py-3.5 shadow-sm border border-gray-200 transition-all font-[family-name:var(--font-heading)]"
+                  className="inline-flex items-center justify-center gap-2.5 min-h-[48px] bg-white hover:bg-gray-50 text-gray-700 text-sm font-bold rounded-xl px-6 py-3.5 shadow-sm border border-gray-200 transition-all font-[family-name:var(--font-heading)]"
                 >
                   <svg className="w-4 h-4" viewBox="0 0 24 24">
                     <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 01-2.2 3.32v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.1z" fill="#4285F4"/>
@@ -338,7 +338,7 @@ export default function LandingPage() {
               </div>
 
               {/* Trust badges */}
-              <div className="flex items-center gap-4 text-xs text-gray-400">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-gray-500">
                 <div className="flex items-center gap-1.5">
                   <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
                   <span className="font-medium">Free to use</span>
@@ -355,7 +355,7 @@ export default function LandingPage() {
             </div>
 
             {/* Right — Product demo reel (auto-playing walkthrough) */}
-            <div className="animate-fade-up" style={{ animationDelay: '300ms' }}>
+            <div className="min-w-0 w-full animate-fade-up" style={{ animationDelay: '300ms' }}>
               <ProductDemoReel />
             </div>
           </div>
@@ -660,36 +660,42 @@ export default function LandingPage() {
       </section>
 
       {/* ──── Comparison ──── */}
-      <section className="py-24 bg-gradient-to-b from-white/35 to-transparent">
+      <section className="py-16 sm:py-24 bg-gradient-to-b from-white/35 to-transparent">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center mb-12 animate-fade-up">
+          <div className="text-center mb-10 sm:mb-12 animate-fade-up">
             <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#FF6B35] bg-orange-50 px-3 py-1.5 rounded-full border border-orange-200/60 mb-4">
               <Shield className="w-3 h-3" />
               LESS CHASING, MORE CONTROL
             </span>
-            <h3 className="text-4xl font-extrabold text-gray-900 font-[family-name:var(--font-heading)] tracking-tight">
+            <h3 className="text-3xl sm:text-4xl font-extrabold text-gray-900 font-[family-name:var(--font-heading)] tracking-tight">
               With vs. without InvoiceChaser
             </h3>
           </div>
 
           <div className="overflow-hidden rounded-2xl border border-gray-100 bg-white shadow-sm animate-fade-up">
-            <div className="grid grid-cols-[1fr] md:grid-cols-[1.05fr_1fr_1fr] bg-gray-900 text-white">
-              <div className="hidden md:block px-5 py-4 text-xs font-bold uppercase tracking-wider text-gray-400">Workflow</div>
+            <div className="hidden md:grid md:grid-cols-[1.05fr_1fr_1fr] bg-gray-900 text-white">
+              <div className="px-5 py-4 text-xs font-bold uppercase tracking-wider text-gray-400">Workflow</div>
               <div className="px-5 py-4 text-sm font-extrabold font-[family-name:var(--font-heading)]">Without InvoiceChaser</div>
               <div className="px-5 py-4 text-sm font-extrabold font-[family-name:var(--font-heading)] bg-[#FF6B35]">With InvoiceChaser</div>
             </div>
             {comparisonRows.map((row) => (
-              <div key={row.label} className="grid grid-cols-1 md:grid-cols-[1.05fr_1fr_1fr] border-t border-gray-100">
-                <div className="px-5 py-4 bg-gray-50/80">
+              <div key={row.label} className="grid grid-cols-1 md:grid-cols-[1.05fr_1fr_1fr] border-t first:border-t-0 md:first:border-t border-gray-100">
+                <div className="px-4 sm:px-5 py-3.5 sm:py-4 bg-gray-50/80">
                   <p className="text-sm font-bold text-gray-900">{row.label}</p>
                 </div>
-                <div className="px-5 py-4 flex gap-2.5">
-                  <XCircle className="w-4 h-4 text-gray-300 mt-0.5 shrink-0" />
-                  <p className="text-sm text-gray-500 leading-relaxed">{row.without}</p>
+                <div className="px-4 sm:px-5 py-3.5 sm:py-4 flex flex-col gap-1.5">
+                  <span className="md:hidden text-[11px] font-bold uppercase tracking-wider text-gray-400">Without InvoiceChaser</span>
+                  <div className="flex gap-2.5">
+                    <XCircle className="w-4 h-4 text-gray-300 mt-0.5 shrink-0" />
+                    <p className="text-sm text-gray-500 leading-relaxed">{row.without}</p>
+                  </div>
                 </div>
-                <div className="px-5 py-4 flex gap-2.5 bg-orange-50/45">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-500 mt-0.5 shrink-0" />
-                  <p className="text-sm font-medium text-gray-700 leading-relaxed">{row.with}</p>
+                <div className="px-4 sm:px-5 py-3.5 sm:py-4 flex flex-col gap-1.5 bg-orange-50/45">
+                  <span className="md:hidden text-[11px] font-bold uppercase tracking-wider text-coral-text">With InvoiceChaser</span>
+                  <div className="flex gap-2.5">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-500 mt-0.5 shrink-0" />
+                    <p className="text-sm font-medium text-gray-700 leading-relaxed">{row.with}</p>
+                  </div>
                 </div>
               </div>
             ))}
@@ -698,14 +704,14 @@ export default function LandingPage() {
       </section>
 
       {/* ──── FAQ ──── */}
-      <section className="py-24">
+      <section className="py-16 sm:py-24">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center mb-12 animate-fade-up">
+          <div className="text-center mb-10 sm:mb-12 animate-fade-up">
             <span className="inline-flex items-center gap-1.5 text-xs font-bold text-teal-700 bg-teal-50 px-3 py-1.5 rounded-full border border-teal-200/60 mb-4">
               <MessageSquare className="w-3 h-3" />
               QUESTIONS BEFORE YOU CHASE
             </span>
-            <h3 className="text-4xl font-extrabold text-gray-900 font-[family-name:var(--font-heading)] tracking-tight">
+            <h3 className="text-3xl sm:text-4xl font-extrabold text-gray-900 font-[family-name:var(--font-heading)] tracking-tight">
               Common objections, answered
             </h3>
           </div>
@@ -714,14 +720,14 @@ export default function LandingPage() {
             {faqs.map((faq, i) => (
               <details
                 key={faq.question}
-                className="group rounded-2xl border border-gray-100 bg-white p-5 shadow-sm animate-fade-up open:border-orange-200/80 open:shadow-md"
+                className="group rounded-2xl border border-gray-100 bg-white px-5 py-3 shadow-sm animate-fade-up open:border-orange-200/80 open:shadow-md"
                 style={{ animationDelay: `${i * 60}ms` }}
               >
-                <summary className="flex cursor-pointer list-none items-start justify-between gap-4">
+                <summary className="flex min-h-[44px] cursor-pointer list-none items-center justify-between gap-4 py-1">
                   <span className="text-sm font-extrabold text-gray-900 font-[family-name:var(--font-heading)] leading-snug">{faq.question}</span>
-                  <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-orange-50 text-[#FF6B35] text-lg leading-none transition-transform group-open:rotate-45">+</span>
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-orange-50 text-[#FF6B35] text-lg leading-none transition-transform group-open:rotate-45">+</span>
                 </summary>
-                <p className="mt-4 text-sm leading-relaxed text-gray-500">{faq.answer}</p>
+                <p className="mt-2 pb-2 text-sm leading-relaxed text-gray-500">{faq.answer}</p>
               </details>
             ))}
           </div>
@@ -729,24 +735,24 @@ export default function LandingPage() {
       </section>
 
       {/* ──── CTA Section ──── */}
-      <section className="py-24">
+      <section className="py-14 sm:py-24">
         <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 text-center animate-fade-up">
-          <div className="bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900 rounded-3xl p-12 sm:p-16 relative overflow-hidden">
+          <div className="on-dark bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900 rounded-3xl p-7 sm:p-12 md:p-16 relative overflow-hidden">
             {/* Decorative orbs */}
-            <div className="absolute -top-16 -right-16 w-48 h-48 rounded-full bg-[#FF6B35]/20 blur-3xl" />
-            <div className="absolute -bottom-16 -left-16 w-48 h-48 rounded-full bg-teal-400/15 blur-3xl" />
+            <div className="pointer-events-none absolute -top-16 -right-16 w-48 h-48 rounded-full bg-[#FF6B35]/20 blur-3xl" />
+            <div className="pointer-events-none absolute -bottom-16 -left-16 w-48 h-48 rounded-full bg-teal-400/15 blur-3xl" />
 
             <div className="relative">
-              <h3 className="text-3xl sm:text-4xl font-extrabold text-white font-[family-name:var(--font-heading)] tracking-tight mb-4">
-                Ready to recover what you're owed?
+              <h3 className="text-2xl sm:text-4xl font-extrabold text-white font-[family-name:var(--font-heading)] tracking-tight mb-4">
+                Ready to recover what you&apos;re owed?
               </h3>
-              <p className="text-gray-400 mb-8 max-w-md mx-auto">
+              <p className="text-sm sm:text-base text-gray-400 mb-7 sm:mb-8 max-w-md mx-auto">
                 Start chasing payments with AI in seconds. No sign-up required to try the live demo.
               </p>
-              <div className="flex flex-wrap items-center justify-center gap-4">
+              <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center justify-center gap-3 sm:gap-4">
                 <button
                   onClick={() => setShowGuestModal(true)}
-                  className="inline-flex items-center gap-2.5 bg-gradient-to-r from-[#FF6B35] to-[#FF8F65] hover:from-[#F2551C] hover:to-[#FF6B35] text-white text-sm font-bold rounded-xl px-8 py-4 shadow-lg shadow-orange-500/30 hover:shadow-orange-500/50 transition-all font-[family-name:var(--font-heading)] group"
+                  className="inline-flex items-center justify-center gap-2.5 min-h-[48px] bg-gradient-to-r from-[#FF6B35] to-[#FF8F65] hover:from-[#F2551C] hover:to-[#FF6B35] text-white text-sm font-bold rounded-xl px-8 py-3.5 shadow-lg shadow-orange-500/30 hover:shadow-orange-500/50 transition-all font-[family-name:var(--font-heading)] group"
                 >
                   <Users className="w-4 h-4" />
                   Try live demo
@@ -754,7 +760,7 @@ export default function LandingPage() {
                 </button>
                 <button
                   onClick={handleGoogleSignIn}
-                  className="inline-flex items-center gap-2 bg-white/10 hover:bg-white/20 backdrop-blur text-white text-sm font-bold rounded-xl px-8 py-4 transition-all border border-white/10 font-[family-name:var(--font-heading)]"
+                  className="inline-flex items-center justify-center gap-2 min-h-[48px] bg-white/10 hover:bg-white/20 backdrop-blur text-white text-sm font-bold rounded-xl px-8 py-3.5 transition-all border border-white/10 font-[family-name:var(--font-heading)]"
                 >
                   <svg className="w-4 h-4" viewBox="0 0 24 24">
                     <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 01-2.2 3.32v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.1z" fill="#fff"/>
@@ -771,15 +777,15 @@ export default function LandingPage() {
       </section>
 
       {/* ──── Footer ──── */}
-      <footer className="border-t border-gray-200/60 py-8">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
+      <footer className="border-t border-gray-200/60 pt-8 pb-28 sm:pb-24">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 sm:gap-4">
           <div className="flex items-center gap-2 text-sm text-gray-400">
             <Zap className="w-4 h-4 text-[#FF6B35]" />
             <span className="font-semibold text-gray-600 font-[family-name:var(--font-heading)]">InvoiceChaser</span>
             <span>&middot; AI-powered invoice recovery</span>
           </div>
-          <div className="flex items-center gap-4 text-xs text-gray-400">
-            <a href="https://github.com/code0monkey1/invoice-dispute-agent" target="_blank" rel="noopener noreferrer" className="hover:text-[#FF6B35] transition-colors font-medium">GitHub</a>
+          <div className="flex items-center gap-4 text-xs text-gray-500">
+            <a href="https://github.com/code0monkey1/invoice-dispute-agent" target="_blank" rel="noopener noreferrer" className="inline-flex items-center min-h-11 px-1 hover:text-[#FF6B35] transition-colors font-medium">GitHub</a>
             <span>&middot;</span>
             <span>Made for freelancers &amp; small studios</span>
           </div>
