@@ -3,6 +3,7 @@
 @theme {
   --font-sans: "Schibsted Grotesk", system-ui, sans-serif;
   --font-serif: "Source Serif 4", Georgia, serif;
+  --font-heading: "Schibsted Grotesk", system-ui, sans-serif;
 
   /* Design-system tokens, copied by hand from the Paper file
      "InvoiceChaser — Design System". Keep names and values in sync. */
@@ -53,6 +54,8 @@ body {
 .bg-mesh {
   background:
     radial-gradient(ellipse at 10% 20%, rgba(255, 107, 53, 0.08) 0%, transparent 50%),
+    radial-gradient(ellipse at 90% 80%, rgba(13, 148, 136, 0.06) 0%, transparent 50%),
+    radial-gradient(ellipse at 50% 50%, rgba(124, 58, 237, 0.04) 0%, transparent 60%),
     var(--color-page);
 }
 
@@ -85,6 +88,12 @@ body {
 /* Glow effects */
 .glow-coral {
   box-shadow: 0 4px 24px -4px rgba(255, 107, 53, 0.25);
+}
+.glow-teal {
+  box-shadow: 0 4px 24px -4px rgba(13, 148, 136, 0.2);
+}
+.glow-violet {
+  box-shadow: 0 4px 24px -4px rgba(124, 58, 237, 0.2);
 }
 /* Card hover lift */
 .card-lift {
