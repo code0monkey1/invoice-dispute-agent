@@ -59,9 +59,9 @@ export function ChatConversation({ panel }: { panel: ReturnType<typeof useChatPa
   return (
     <>
       {/* Chat Area */}
-      <div className="flex-1 min-w-0 flex flex-col min-h-[70dvh] lg:min-h-0 bg-white border border-gray-200/80 rounded-xl overflow-hidden shadow-card">
+      <div className="flex-1 min-w-0 flex flex-col min-h-[70dvh] lg:min-h-0 bg-white border border-orange-100/80 rounded-2xl overflow-hidden shadow-sm">
         {/* Chat Header */}
-        <div className="flex items-center gap-3 px-5 py-3.5 border-b border-gray-100 bg-gradient-to-r from-white to-orange-50/30">
+        <div className="flex items-center gap-3 px-5 py-3.5 border-b border-orange-100/70 bg-gradient-to-r from-white to-orange-50/50">
           <Link to="/" className="text-muted hover:text-coral-text transition-colors p-1 rounded-lg hover:bg-orange-50">
             <ArrowLeft className="w-5 h-5" />
           </Link>
@@ -299,7 +299,7 @@ export function ChatConversation({ panel }: { panel: ReturnType<typeof useChatPa
             <button
               onClick={() => void handleSend()}
               disabled={loading || !input.trim() || !!interrupt || chatPaused}
-              className="btn-coral rounded-xl px-4 py-2.5 shadow-card"
+              className="bg-gradient-to-r from-[#FF6B35] to-[#FF8F65] hover:from-[#F2551C] hover:to-[#FF6B35] text-white rounded-xl px-4 py-2.5 shadow-md shadow-orange-300/35 disabled:opacity-50 transition-all"
             >
               <Send className="w-4 h-4" />
             </button>
