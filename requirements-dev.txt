@@ -1,0 +1,3 @@
+# What CI and local test runs need. Vercel installs requirements.txt only.
+-r requirements.txt
+pytest-xdist>=3.6

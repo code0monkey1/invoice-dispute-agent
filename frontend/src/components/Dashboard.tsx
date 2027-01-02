@@ -138,7 +138,7 @@ export default function Dashboard() {
     client_email: string
     invoice_amount: number
     amount_paid?: number
-    days_overdue: number
+    due_date: string
     jurisdiction: string
   }, file?: File) => {
     setCreating(true)

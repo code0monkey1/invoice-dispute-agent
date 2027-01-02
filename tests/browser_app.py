@@ -17,16 +17,24 @@ OWNER = {"id": "browser-owner", "email": "dana@example.test", "name": "Dana Lee"
 
 
 class ReminderModel(ScriptedModel):
-    """Proposes to escalate or to record a promise (due yesterday) when asked, drafts a reminder for any other owner message. Never calls a real model."""
+    """Picks a tool from the owner's words (a friendly reminder by default), and never calls a real model."""
 
     def _generate(self, messages, stop=None, run_manager=None, **kwargs):
-        asked = isinstance(messages[-1], HumanMessage)
-        text = str(messages[-1].content).lower()
-        if "promised" in text:
-            proposal = tool_call("mark_invoice_pending", follow_up_date=(utc_today() - timedelta(days=1)).isoformat())
+        text = str(messages[-1].content)
+        if not isinstance(messages[-1], HumanMessage):
+            reply = AIMessage(content="Done.")
+        elif "promised" in text.lower():
+            # A promise that was due yesterday, for the follow-up on a missed one.
+            reply = tool_call("mark_invoice_pending", follow_up_date=(utc_today() - timedelta(days=1)).isoformat())
+        elif "will pay by" in text:
+            # A bad guess at the date, as a model without a calendar makes: the app must correct it.
+            reply = tool_call("mark_invoice_pending", follow_up_date="2020-01-03")
+        elif "confirming the payment date" in text:
+            reply = tool_call("draft_payment_date_confirmation")
+        elif "escalate" in text.lower():
+            reply = tool_call("escalate_dispute")
         else:
-            proposal = tool_call("escalate_dispute" if "escalate" in text else "draft_polite_reminder")
-        reply = proposal if asked else AIMessage(content="Done.")
+            reply = tool_call("draft_polite_reminder")
         return ChatResult(generations=[ChatGeneration(message=reply)])
 
 

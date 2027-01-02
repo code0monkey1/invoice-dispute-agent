@@ -36,7 +36,7 @@ Daily job: `jobs/missed_promises.py` runs at 12:00 UTC through `schedules` in `v
 
 - **`api/index.py`** exports the module-level FastAPI app for Vercel. **`web/bootstrap.py`** composes the live dependencies; collaborators are read through the mutable `Deps` container at call time so tests can replace them after import.
 - **`web/app.py`**, **`web/identity.py`**, **`web/schemas.py`**, and **`web/routers/`** own HTTP setup, identity, validation and feature routes. `web/spa.py` serves `frontend/dist` when a frontend build exists (local runs only; Vercel uses the CDN). The API includes OAuth, sender profiles, invoice files/CRUD, chat, summaries/history, approvals, tracing, and the Resend inbound webhook at `/api/email/inbound`.
-- **`src/domain/`** contains invoice rules, escalation policy, email wording, the duplicate-send window and the chat-topic guard. It imports only the standard library. Shared email wording preserves the original, distinct tool-result and approval-preview amount formatting.
+- **`src/domain/`** contains invoice rules, escalation policy, relative dates (`dates.py`), email wording, the duplicate-send window and the chat-topic guard. It imports only the standard library. Shared email wording preserves the original, distinct tool-result and approval-preview amount formatting.
 - **`src/ports.py`** defines store, email, session, tracing and clock protocols. **`src/usecases/`** owns application flows and depends only on ports and the domain. `src/usecases/invoices.py` owns invoice writes, including payment outcomes, escalation and settlement.
 - **`src/adapters/supabase/`** implements persistence over REST and encrypted OAuth token storage. **`src/adapters/agent_session.py`** owns invoice thread addressing, interrupt inspection and read-before-sync.
 - **`src/agent.py`**, **`src/tools/`**, and **`src/middleware/`** remain the LangGraph adapter. `src/checkpointer.py` provides pooled Postgres checkpoints (memory only when `DATABASE_URL` is unset outside production). `src/middleware/approval_policy.py` lists the tools that need human approval (emails, payments, escalation), one at a time; `src/middleware/run_limits.py` caps model calls per run; `web/approval.py` reads pending state before syncing, sends and logs approved email before resuming, then commits the approved outcome through the invoice use case.
@@ -65,12 +65,18 @@ Backend architecture rules are enforced in `tests/test_architecture.py`, with an
 Missed promise: one day after `follow_up_date`, the daily job (`src/usecases/missed_promises.py`) puts `draft_missed_promise_followup` up for approval, once per promised date. `agent_session.propose` writes the proposal into the chat just before the approval step, so no model runs and the model is never offered this tool. It skips an invoice that already has an approval waiting and retries the next day, for 30 days. The day count is corrected when the owner approves.
 
 ### Evals (`evals/`)
-Golden set in `evals/golden/level_{0..3}.yaml`. `harness.py` runs a case through the real API and graph, offline (fake DB, Gmail outbox, canned search). `checks.py` grades it from its traces: tool choice, approval invariant, tone rules, LLM judge. A `strict: true` case (every prompt-injection case) blocks on a single failure. Tier 1 (`tests/test_eval_invariants.py`) replays scripted runs on every test run. Tier 2 (`python -m evals.run`) uses the live model, writes `evals/results/latest.md`, and gates CI (`.github/workflows/evals.yml`). `python -m evals.promote` turns a bad trace into a case. When you change prompts or tools, run the live eval.
+Golden set in `evals/golden/level_{0..3}.yaml`. `harness.py` runs a case through the real API and graph, offline (fake DB, Gmail outbox, canned search). `checks.py` grades it from its traces: tool choice, approval invariant, tone rules, LLM judge. A `strict: true` case (every prompt-injection case) blocks on a single failure. Tier 1 (`tests/test_eval_invariants.py`) replays scripted runs on every test run. Tier 2 (`python -m evals.run`) uses the live model, writes `evals/results/latest.md`, and gates CI (`.github/workflows/evals.yml`). CI reuses a pass while the hash from `scripts/eval_key.py` is unchanged; add new data files a check reads to its `SUITES`. `python -m evals.promote` turns a bad trace into a case. When you change prompts or tools, run the live eval.
 
 ### Tests
-`pytest` (backend, includes eval tier 1) and `cd frontend && npx vitest run`. The fakes shared by tests and evals are in `tests/fakes.py`.
+`pytest` (backend, includes eval tier 1) and `cd frontend && npx vitest run`. Install `requirements-dev.txt` to run the backend tests in parallel, as CI does (`pytest -n auto`); test-only packages go there. CI jobs share the setup in `.github/actions/`. The fakes shared by tests and evals are in `tests/fakes.py`.
 
 For recorded merge evidence, see [Feature evidence](docs/feature-evidence.md).
+
+### Architecture decisions
+Every change to how the app is built or behaves adds a record in `docs/adr/`, in the same pull request. See [the format](docs/adr/README.md).
+
+### Dates
+`due_date` and `follow_up_date` are `YYYY-MM-DD` text. Never read the stored `days_overdue` column: `days_overdue()` in `src/domain/invoice.py` counts it from `due_date` (older rows have none and are estimated). The model never decides what "by Friday" means: `src/middleware/promise_dates.py` corrects its date from the message text and the day it was written (the client's email `Date` header, or today in UTC for the owner's chat) before the approval card, or asks the owner. `draft_payment_date_confirmation` is available only when the owner asks for that email.
 
 ## External Services
 - **Groq API** (LLM — configurable with `GROQ_MODEL`, default `openai/gpt-oss-120b`)

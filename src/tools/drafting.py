@@ -39,3 +39,9 @@ def draft_final_notice(runtime: ToolRuntime) -> str:
 def draft_missed_promise_followup(promised_date: str, runtime: ToolRuntime) -> str:
     """Draft a follow-up email after the client missed the date they promised to pay by."""
     return missed_promise_draft(runtime.state, runtime.context)
+
+
+@tool
+def draft_payment_date_confirmation(runtime: ToolRuntime) -> str:
+    """Draft a short email confirming the saved payment date with the client. Use only when the owner asks for it."""
+    return render_draft("draft_payment_date_confirmation", runtime.state, runtime.context, tool_result=True)
