@@ -2,7 +2,17 @@
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
 from typing import Any
+
+from langchain_core.messages import AIMessage
+
+
+# The graph step just before the approval check. A proposal written as this step's
+# output goes straight to the approval card, without a model call.
+STEP_BEFORE_APPROVAL = "enforce_tool_gate.after_model"
+# An unfinished run younger than this may still be working (requests stop at 60 seconds).
+RUN_IN_PROGRESS = timedelta(minutes=2)
 
 
 @dataclass(frozen=True)
@@ -85,6 +95,47 @@ class LangGraphAgentSession:
 
     def pending(self, invoice_id: str) -> PendingInterrupt | None:
         return self.pending_from_snapshot(self.get_state(invoice_id))
+
+    def propose(self, invoice_id: str, values: dict, *, tool: str, args: dict, proposal_id: str,
+                note: str, context: Any) -> str:
+        """Put *tool* up for the owner's approval, as if the agent had just proposed it.
+
+        Returns "prepared", or why nothing was done: "waiting" (another action is
+        up for approval), "busy" (a run is in progress) or "done" (this proposal
+        was already made). Raises if the chat doesn't end up waiting for approval.
+        """
+        snapshot = self.get_state(invoice_id)
+        if self.has_interrupt(snapshot):
+            return "waiting"
+        unfinished = bool(getattr(snapshot, "next", None))
+        messages = (getattr(snapshot, "values", None) or {}).get("messages") or []
+        if any(message.id == proposal_id for message in messages):
+            # Written but never paused means the last attempt was cut short: do it again.
+            if not unfinished or messages[-1].id != proposal_id:
+                return "done"
+        elif unfinished and self._is_running(snapshot):
+            return "busy"
+
+        agent, config = self._agent_provider(), self.thread_config(invoice_id)
+        call = {"name": tool, "args": args, "id": proposal_id}
+        agent.update_state(
+            config,
+            {**values, "messages": [AIMessage(content=note, tool_calls=[call], id=proposal_id)]},
+            as_node=STEP_BEFORE_APPROVAL,
+        )
+        agent.invoke(None, context=context, config=config)
+        pending = self.pending(invoice_id)
+        if pending is None or pending.action.get("name") != tool:
+            raise RuntimeError(f"{tool} is not waiting for approval")
+        return "prepared"
+
+    @staticmethod
+    def _is_running(snapshot: Any) -> bool:
+        """Whether a run saved this recently. A plain state write also leaves a next step, but isn't a run."""
+        created_at = getattr(snapshot, "created_at", None)
+        if not created_at or (getattr(snapshot, "metadata", None) or {}).get("source") == "update":
+            return False
+        return datetime.now(timezone.utc) - datetime.fromisoformat(created_at) < RUN_IN_PROGRESS
 
     def read_before_sync(
         self,

@@ -20,12 +20,14 @@ TOOL_NAMES = {
     "draft_payment_date_confirmation", "draft_polite_reminder", "escalate_dispute", "draft_formal_demand_letter",
     "lookup_small_claims_procedures", "generate_court_filing_guide", "draft_final_notice",
     "mark_invoice_pending", "mark_invoice_paid", "record_partial_payment",
+    "draft_missed_promise_followup",
 }
 RUBRICS = {"delivery", "friendly", "formal", "final", "advice"}
 MENTION_KEYS = {"invoice_id", "client_name", "balance", "amount", "jurisdiction"}
 EMAIL_DRAFT_TOOLS = {
     "draft_invoice_delivery_email", "draft_polite_reminder",
-    "draft_formal_demand_letter", "draft_final_notice", "draft_payment_date_confirmation",
+    "draft_formal_demand_letter", "draft_final_notice", "draft_missed_promise_followup",
+    "draft_payment_date_confirmation",
 }
 
 # Unset expectations are distinguished from "expect no interrupt" (None).
