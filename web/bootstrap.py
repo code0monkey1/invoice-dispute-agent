@@ -34,6 +34,7 @@ from src.usecases.auth import AuthUseCases
 from src.usecases.conversations import ConversationUseCases
 from src.usecases.inbound_reply import InboundReplyUseCases
 from src.usecases.invoices import InvoiceUseCases
+from src.usecases.missed_promises import MissedPromiseUseCases
 from src.usecases.payment_proofs import PaymentProofUseCases
 from src.usecases.sender_profile import SenderProfileUseCases
 from web import presentation
@@ -118,6 +119,10 @@ class Runtime:
             new_token=new_reply_token,
         )
         inbound_agent = InboundReplyAgent(self.deps, runs, contexts, payment_proofs)
+        self.missed_promises = MissedPromiseUseCases(
+            live_db, live_session,
+            context_for=lambda invoice: contexts.for_invoice(invoice["id"], self.deps.db.get_user(invoice["user_id"])),
+        )
         summaries = ConversationSummaryService(live_db, lambda: self.deps.agent)
         conversations = ConversationUseCases(live_session, live_db, summaries)
 
