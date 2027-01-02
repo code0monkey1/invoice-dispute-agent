@@ -12,10 +12,13 @@ from src.state import InvoiceDisputeState, FreelancerContext
 from src.middleware.dynamic_tools import dynamic_tool_middleware, enforce_tool_gate
 from src.middleware.approval_policy import APPROVAL_REQUIRED
 from src.middleware.dynamic_prompts import escalation_prompt
+from src.middleware.placeholders import fill_answer_placeholders
+from src.middleware.promise_dates import settle_promise_dates
 from src.middleware.run_limits import run_limit_middleware
 from src.middleware.tracing import tracing_middleware
 
 from src.tools.drafting import (
+    draft_payment_date_confirmation,
     draft_invoice_delivery_email,
     draft_polite_reminder,
     draft_formal_demand_letter,
@@ -27,6 +30,7 @@ from src.tools.escalation import escalate_dispute, update_invoice_details
 from src.tools.payment_tools import mark_invoice_pending, mark_invoice_paid, record_partial_payment
 
 ALL_TOOLS = [
+    draft_payment_date_confirmation,
     update_invoice_details,
     check_invoice_status,
     draft_invoice_delivery_email,
@@ -78,6 +82,9 @@ def build_agent(model, checkpointer, backup=None):
                 interrupt_on=APPROVAL_REQUIRED,
                 description_prefix="APPROVAL REQUIRED: Review this draft before sending",
             ),
+            fill_answer_placeholders,
+            # Listed after HITL so it runs before it: the card shows the settled date.
+            settle_promise_dates,
             # Listed after HITL so its after_model runs first: refused calls never reach approval.
             enforce_tool_gate,
             # Listed last so its after_model counts every model call, including

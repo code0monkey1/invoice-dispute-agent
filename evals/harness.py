@@ -154,6 +154,7 @@ class EvalHarness:
             self._api.handle_client_reply(
                 self.db.invoices[invoice_id], case.invoice["client_email"],
                 case.turn.get("subject", "Re: Invoice"), case.turn["client_reply"],
+                case.turn.get("written"),  # a YAML date: the day the client wrote it
             )
             # The app logs a failed reply analysis and carries on. Here that would
             # grade a rate limit as "the agent chose no tool", so report it.

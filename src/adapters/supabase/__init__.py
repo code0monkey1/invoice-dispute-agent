@@ -325,6 +325,7 @@ def create_invoice(
     invoice_file_name: Optional[str] = None,
     invoice_file_mime: Optional[str] = None,
     invoice_file_size: Optional[int] = None,
+    due_date: Optional[str] = None,
 ) -> dict:
     """Insert a new invoice row and return it as a ``dict``."""
     now = _now()
@@ -348,6 +349,8 @@ def create_invoice(
         "created_at": now,
         "updated_at": now,
     }
+    if due_date:
+        data["due_date"] = due_date
     try:
         _supabase_rest_request("POST", "invoices", payload=data)
     except Conflict as exc:

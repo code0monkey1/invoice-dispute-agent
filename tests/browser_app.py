@@ -15,12 +15,21 @@ OWNER = {"id": "browser-owner", "email": "dana@example.test", "name": "Dana Lee"
 
 
 class ReminderModel(ScriptedModel):
-    """Proposes to escalate when asked, drafts a reminder for any other owner message. Never calls a real model."""
+    """Picks a tool from the owner's words (a friendly reminder by default), and never calls a real model."""
 
     def _generate(self, messages, stop=None, run_manager=None, **kwargs):
-        asked = isinstance(messages[-1], HumanMessage)
-        tool = "escalate_dispute" if "escalate" in str(messages[-1].content).lower() else "draft_polite_reminder"
-        reply = tool_call(tool) if asked else AIMessage(content="Done.")
+        text = str(messages[-1].content)
+        if not isinstance(messages[-1], HumanMessage):
+            reply = AIMessage(content="Done.")
+        elif "will pay by" in text:
+            # A bad guess at the date, as a model without a calendar makes: the app must correct it.
+            reply = tool_call("mark_invoice_pending", follow_up_date="2020-01-03")
+        elif "confirming the payment date" in text:
+            reply = tool_call("draft_payment_date_confirmation")
+        elif "escalate" in text.lower():
+            reply = tool_call("escalate_dispute")
+        else:
+            reply = tool_call("draft_polite_reminder")
         return ChatResult(generations=[ChatGeneration(message=reply)])
 
 

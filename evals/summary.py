@@ -132,6 +132,10 @@ def write_report(report, out_dir):
     (out_dir/'summary-latest.md').write_text(text)
 
 
+class DailyQuotaExhausted(RuntimeError):
+    """Waiting won't help until the provider's daily limit refills."""
+
+
 def retry_rate_limit(call):
     # Eval-only backoff; production opening requests remain bounded/no-retry.
     for attempt in range(5):
@@ -139,6 +143,8 @@ def retry_rate_limit(call):
             return call()
         except Exception as exc:
             status = getattr(exc, 'status_code', None)
+            if status == 429 and 'per day' in str(exc):
+                raise DailyQuotaExhausted from exc
             if status != 429 or attempt == 4:
                 raise
             headers = getattr(getattr(exc, 'response', None), 'headers', {})
@@ -196,6 +202,10 @@ def run(model, judge, out_dir):
         report['suites'] = summarize_suites(results, len(cases), len(sequences), sum(len(c['steps']) for c in sequences))
         report['overall'] = report['suites']['overall']
         write_report(report, out_dir)
+        if any(step.get('error') == DailyQuotaExhausted.__name__ for step in row.get('steps', [row])):
+            # The missing cases make the cohort incomplete, which fails the gate.
+            print('provider daily limit reached: stopping, the remaining cases were not run', flush=True)
+            break
     if not results:
         report['suites'] = summarize_suites([], len(cases), len(sequences), 0)
         report['overall'] = report['suites']['overall']
