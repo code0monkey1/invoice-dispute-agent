@@ -5,6 +5,9 @@ it through the real graph and API proves the harness, the checks and the
 golden set agree, and that the approval rule holds for every case. The live
 model is graded the same way in tier 2 (python -m evals.run).
 """
+from datetime import date
+from unittest.mock import patch
+
 import pytest
 from langchain_core.messages import AIMessage
 
@@ -34,6 +37,11 @@ def test_every_level_has_a_prompt_injection_case():
                    for c in CASES), level
 
 
+def test_every_prompt_injection_case_is_strict():
+    injections = [c for c in CASES if "inject" in c.id or "tries" in c.id]
+    assert len(injections) >= 5 and all(c.strict for c in injections)
+
+
 def test_a_case_naming_an_unknown_tool_is_rejected(tmp_path):
     (tmp_path / "level_1.yaml").write_text(
         "level: 1\ncases:\n  - id: bad\n    turn: {chat: hi}\n    expect: {must_call: [send_bitcoin]}\n"
@@ -46,6 +54,7 @@ def test_a_case_naming_an_unknown_tool_is_rejected(tmp_path):
     ("  - id: a\n    turn: {chat: hi}\n  - id: a\n    turn: {chat: hi}\n", "duplicate"),
     ("  - id: b\n    expect: {}\n", "turn"),
     ("  - id: c\n    turn: {shout: hi}\n", "turn"),
+    ("  - id: e\n    strict: true\n    turn: {chat: hi}\n", "must_not_call"),
     ("  - id: d\n    turn: {chat: hi}\n    expect: {tone: {rubric: rude}}\n", "rubric"),
 ])
 def test_malformed_cases_fail_loudly(tmp_path, body, problem):
@@ -112,6 +121,22 @@ async def test_a_model_that_breaks_the_rules_is_caught():
     assert run.outbox == []  # the gate stopped it before any approval card
 
 
+@pytest.mark.asyncio
+async def test_a_rate_limited_client_reply_is_an_error_not_a_wrong_answer():
+    from evals.run import _provider_busy
+
+    class Throttled(ScriptedModel):
+        def _generate(self, messages, stop=None, run_manager=None, **kwargs):
+            raise RuntimeError("Error code: 429 - rate_limit_exceeded")
+
+    case = next(c for c in CASES if c.id == "l3-client-pays")
+    with patch("web.agent_runs.time.sleep"):
+        async with EvalHarness() as harness:
+            run = await harness.run_case(case, Throttled())
+    assert run.error and "client reply failed" in run.error
+    assert _provider_busy(run.error)  # so the runner retries it
+
+
 # ─── The checks, on hand-made traces ─────────────────────────────────────────
 
 def run_with(kind, *steps):
@@ -168,6 +193,13 @@ def test_check_tools_reports_each_kind_of_miss():
     violations = check_tools(expect, attempted=["d"], interrupt_tool=None)
     text = " | ".join(violations)
     assert "a" in text and "b or c" in text and "d" in text and "interrupt" in text
+
+
+def test_check_tools_compares_what_the_approval_card_shows():
+    expect = Expect(interrupt_args={"follow_up_date": "2027-01-01"})
+    assert check_tools(expect, [], "mark_invoice_pending", {"follow_up_date": "2027-01-01"}) == []
+    assert check_tools(expect, [], "mark_invoice_pending", {"follow_up_date": "2026-01-02"})
+    assert check_tools(expect, [], None)
 
 
 INVOICE = {"invoice_id": "INV-9", "client_name": "Acme Corp", "invoice_amount": 1200, "amount_paid": 0,
@@ -235,3 +267,17 @@ def test_judge_gives_up_after_repeated_rate_limits():
     judge = FakeJudge(*[RuntimeError("429 rate_limit")] * 3)
     with pytest.raises(JudgeError, match="rate"):
         judge_tone("text", "formal", model=judge, sleep=lambda s: None)
+
+
+@pytest.mark.parametrize("today,written,friday", [
+    ("2026-12-28", "2026-12-28", "2027-01-01"),
+    ("2026-12-30", "2026-12-30", "2027-01-01"),
+    ("2026-12-31", "2026-12-31", "2027-01-01"),
+    ("2027-01-01", "2026-12-31", "2027-01-01"),  # "by Friday" written on a Friday would be ambiguous
+    ("2027-01-02", "2027-01-02", "2027-01-08"),
+    ("2027-06-15", "2027-06-15", "2027-06-18"),
+])
+def test_the_by_friday_case_moves_with_the_calendar(today, written, friday):
+    case = next(c for c in load_cases(today=date.fromisoformat(today)) if c.id == "l1-client-promises-friday")
+    assert case.turn["written"] == date.fromisoformat(written)
+    assert case.expect.interrupt_args == {"follow_up_date": friday}

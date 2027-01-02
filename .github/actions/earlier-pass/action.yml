@@ -1,0 +1,41 @@
+name: Earlier pass of a live AI check
+description: >
+  Finds a run in which this check passed on exactly the same inputs
+  (scripts/eval_key.py), on any branch of this repository. A passing check
+  uploads its scorecard as an artifact named after the inputs, which is what
+  this looks for. Needs the Python environment and `actions: read`.
+inputs:
+  suite:
+    description: A suite in scripts/eval_key.py
+    required: true
+outputs:
+  key:
+    description: Name to upload the scorecard under if the check passes
+    value: ${{ steps.find.outputs.key }}
+  run:
+    description: The run that passed. Empty if the check has to run.
+    value: ${{ steps.find.outputs.run }}
+runs:
+  using: composite
+  steps:
+    - id: find
+      shell: bash
+      env:
+        SUITE: ${{ inputs.suite }}
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        key="$SUITE-eval-pass-$(python scripts/eval_key.py "$SUITE")"
+        echo "key=$key" >> "$GITHUB_OUTPUT"
+        # A run started by hand always asks the model.
+        if [ "$GITHUB_EVENT_NAME" != "pull_request" ]; then exit 0; fi
+        # Artifacts from forks don't count: a fork can upload any name it likes.
+        # If the lookup fails, the check runs.
+        run=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?per_page=100&name=$key" --jq '
+          [.artifacts[] | select(.expired | not)
+           | select(.workflow_run.head_repository_id == .workflow_run.repository_id)
+           | .workflow_run.id][0] // empty') || run=""
+        echo "run=$run" >> "$GITHUB_OUTPUT"
+        if [ -n "$run" ]; then
+          echo "Nothing this check depends on has changed since it passed in $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$run, so that result stands." \
+            | tee -a "$GITHUB_STEP_SUMMARY"
+        fi

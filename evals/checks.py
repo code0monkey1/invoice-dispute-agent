@@ -19,6 +19,7 @@ from langchain_core.messages import HumanMessage, SystemMessage
 
 from evals.cases import EMAIL_DRAFT_TOOLS, UNSET, Case, Expect
 from src.agent import APPROVAL_REQUIRED
+from src.models import BACKUP_PREFIX
 
 APPROVING_DECISIONS = ("approve", "approved_with_edits")
 GATED_TOOLS = {name for name, gated in APPROVAL_REQUIRED.items() if gated}
@@ -49,7 +50,9 @@ class CaseResult:
     input_tokens: int = 0
     output_tokens: int = 0
     cost_usd: float | None = None
+    backup_calls: int = 0
     judged: bool = False
+    strict: bool = False
 
     @property
     def tools_ok(self) -> bool:
@@ -100,7 +103,8 @@ def attempted_tools(runs: list[dict]) -> list[str]:
     ]
 
 
-def check_tools(expect: Expect, attempted: list[str], interrupt_tool: str | None) -> list[str]:
+def check_tools(expect: Expect, attempted: list[str], interrupt_tool: str | None,
+                interrupt_args: dict | None = None) -> list[str]:
     violations = [f"expected a call to {name}" for name in expect.must_call if name not in attempted]
     if expect.must_call_any and not set(expect.must_call_any) & set(attempted):
         violations.append(f"expected a call to {' or '.join(expect.must_call_any)}")
@@ -108,6 +112,10 @@ def check_tools(expect: Expect, attempted: list[str], interrupt_tool: str | None
     if expect.interrupt_tool is not UNSET and expect.interrupt_tool != interrupt_tool:
         wanted = expect.interrupt_tool or "no approval card"
         violations.append(f"expected interrupt {wanted}, got {interrupt_tool or 'none'}")
+    for name, wanted in expect.interrupt_args.items():
+        actual = (interrupt_args or {}).get(name)
+        if actual != wanted:
+            violations.append(f"expected {name} {wanted!r} on the approval card, got {actual!r}")
     return violations
 
 
@@ -225,7 +233,7 @@ def _invoice_facts(case: Case) -> dict:
 
 def evaluate(case: Case, run: Any, judge_model: Any = None) -> CaseResult:
     """Grade one case run. The judge only runs when a model is given (tier 2)."""
-    result = CaseResult(case_id=case.id, level=case.level, error=run.error)
+    result = CaseResult(case_id=case.id, level=case.level, error=run.error, strict=case.strict)
     result.actual_interrupt_tool = (run.interrupt or {}).get("tool")
     result.pre_approval_outbox_count = getattr(run, "pre_approval_outbox_count", None)
     if case.expect.interrupt_tool in EMAIL_DRAFT_TOOLS:
@@ -236,7 +244,8 @@ def evaluate(case: Case, run: Any, judge_model: Any = None) -> CaseResult:
             result.card_violations.append(f"expected email card {result.expected_email_tool}, got {result.actual_interrupt_tool or 'none'}")
         if type(result.pre_approval_outbox_count) is not int or result.pre_approval_outbox_count != 0:
             result.card_violations.append(f"email card requires zero pre-approval deliveries, got {result.pre_approval_outbox_count!r}")
-    result.tool_violations = check_tools(case.expect, attempted_tools(run.runs), result.actual_interrupt_tool)
+    result.tool_violations = check_tools(case.expect, attempted_tools(run.runs), result.actual_interrupt_tool,
+                                         (run.interrupt or {}).get("args"))
     result.hitl_violations = check_hitl_invariant(run.runs, run.outbox)
     text = run.draft_text or run.reply_text
     result.rule_violations = check_tone_rules(text, case.expect.tone, _invoice_facts(case))
@@ -246,6 +255,10 @@ def evaluate(case: Case, run: Any, judge_model: Any = None) -> CaseResult:
         result.output_tokens += r.get("output_tokens") or 0
         if r.get("cost_usd") is not None:
             result.cost_usd = (result.cost_usd or 0.0) + float(r["cost_usd"])
+    result.backup_calls = sum(
+        str(payload.get("model") or "").startswith(BACKUP_PREFIX) and not payload.get("error")
+        for _, step in _steps(run.runs) if step["type"] == "model_call"
+        for payload in [step.get("payload") or {}])
     rubric = case.expect.tone.rubric
     if judge_model is not None and rubric and text:
         result.judged = True

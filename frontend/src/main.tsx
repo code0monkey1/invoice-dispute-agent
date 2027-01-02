@@ -3,8 +3,8 @@ import { createRoot, hydrateRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
 import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client'
 import { ReactQueryDevtools } from '@tanstack/react-query-devtools'
-import { Analytics } from '@vercel/analytics/react'
 import { AuthProvider } from './contexts/AuthContext'
+import { DeferredAnalytics } from './components/DeferredAnalytics'
 import App from './App'
 import { CACHE_MAX_AGE, cacheBuster, persister, queryClient, shouldPersistQuery } from './queryClient'
 import { reloadOnMissingChunk } from './reloadOnMissingChunk'
@@ -28,7 +28,7 @@ const app = (
       <BrowserRouter>
         <AuthProvider>
           <App />
-          <Analytics />
+          <DeferredAnalytics />
         </AuthProvider>
       </BrowserRouter>
       {import.meta.env.DEV && <ReactQueryDevtools buttonPosition="bottom-left" />}

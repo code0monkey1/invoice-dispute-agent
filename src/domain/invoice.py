@@ -13,6 +13,8 @@ import re
 from datetime import date
 from typing import Optional
 
+from src.domain import dates
+
 INVOICE_ID_SEPARATOR = "__inv__"
 
 # What approving each payment tool may commit: the fields it may change and
@@ -51,6 +53,26 @@ def parse_follow_up_date(value) -> Optional[str]:
         return None
 
 
+def days_overdue(invoice: dict, today: Optional[date] = None) -> int:
+    """Whole days past the due date, counted on *today* (UTC by default). 0 once paid.
+
+    Invoices saved before due dates were stored only have the number of days
+    they were overdue when added, so that number grows from the day they were
+    added. A stored 0 stays 0: such an invoice may not have been due yet.
+    """
+    today = today or dates.utc_today()
+    if invoice.get("status") == "paid":
+        return 0
+    due = parse_follow_up_date(invoice.get("due_date"))
+    if due:
+        return max(0, (today - date.fromisoformat(due)).days)
+    when_added = int(invoice.get("days_overdue") or 0)
+    added = parse_follow_up_date(str(invoice.get("created_at") or "")[:10])
+    if when_added <= 0 or not added:
+        return max(0, when_added)
+    return when_added + max(0, (today - date.fromisoformat(added)).days)
+
+
 def build_invoice_storage_id(user_id: str, invoice_id: str) -> str:
     """Create a per-user storage ID while preserving the public invoice number."""
     encoded = base64.urlsafe_b64encode(invoice_id.encode()).decode().rstrip("=")
@@ -81,11 +103,12 @@ def invoice_state(invoice: dict) -> dict:
         "invoice_amount": invoice_amount,
         "amount_paid": amount_paid,
         "balance_due": compute_balance(invoice_amount, amount_paid),
-        "days_overdue": invoice.get("days_overdue", 0) or 0,
+        "days_overdue": days_overdue(invoice),
         "jurisdiction": invoice.get("jurisdiction", "") or "",
         "escalation_level": invoice.get("escalation_level", 1) or 1,
         "status": invoice.get("status", "active") or "active",
         "follow_up_date": invoice.get("follow_up_date") or "",
+        "due_date": invoice.get("due_date") or "",
     }
 
 

@@ -198,3 +198,21 @@ describe('signing out', () => {
     expect(idb.del).toHaveBeenCalledWith(CACHE_KEY)
   })
 })
+
+describe('approving a promised payment date', () => {
+  it('sends the owner\'s date and says whether it was saved', async () => {
+    api.getConversation.mockResolvedValue(history())
+    api.resume.mockResolvedValueOnce(history())
+    const { result } = renderHook(() => useChat(ID), { wrapper: withQueryClient(createTestQueryClient()) })
+
+    let saved: boolean | undefined
+    await act(async () => { saved = await result.current.approve(undefined, '2027-01-08') })
+    expect(saved).toBe(true)
+    expect(api.resume).toHaveBeenCalledExactlyOnceWith(ID, 'approve', undefined, '2027-01-08')
+
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    api.resume.mockRejectedValueOnce(new Error('offline'))
+    await act(async () => { saved = await result.current.approve(undefined, '2027-01-08') })
+    expect(saved).toBe(false)
+  })
+})

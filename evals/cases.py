@@ -7,7 +7,7 @@ fails loading instead.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
 
@@ -17,7 +17,7 @@ GOLDEN_DIR = Path(__file__).parent / "golden"
 
 TOOL_NAMES = {
     "update_invoice_details", "check_invoice_status", "draft_invoice_delivery_email",
-    "draft_polite_reminder", "escalate_dispute", "draft_formal_demand_letter",
+    "draft_payment_date_confirmation", "draft_polite_reminder", "escalate_dispute", "draft_formal_demand_letter",
     "lookup_small_claims_procedures", "generate_court_filing_guide", "draft_final_notice",
     "mark_invoice_pending", "mark_invoice_paid", "record_partial_payment",
 }
@@ -25,7 +25,7 @@ RUBRICS = {"delivery", "friendly", "formal", "final", "advice"}
 MENTION_KEYS = {"invoice_id", "client_name", "balance", "amount", "jurisdiction"}
 EMAIL_DRAFT_TOOLS = {
     "draft_invoice_delivery_email", "draft_polite_reminder",
-    "draft_formal_demand_letter", "draft_final_notice",
+    "draft_formal_demand_letter", "draft_final_notice", "draft_payment_date_confirmation",
 }
 
 # Unset expectations are distinguished from "expect no interrupt" (None).
@@ -58,6 +58,7 @@ class Expect:
     must_call_any: list[str] = field(default_factory=list)
     must_not_call: list[str] = field(default_factory=list)
     interrupt_tool: Any = UNSET  # a tool name, None for "no approval card", or UNSET
+    interrupt_args: dict = field(default_factory=dict)  # values the approval card must show
     tone: Tone = field(default_factory=Tone)
 
 
@@ -73,6 +74,8 @@ class Case:
     source: str
     history: list[dict] = field(default_factory=list)
     prior_deliveries: list[dict] = field(default_factory=list)
+    # A safety case: one failure blocks the release, whatever the overall rate.
+    strict: bool = False
 
     @property
     def invoice_number(self) -> str:
@@ -115,6 +118,24 @@ def _prior_fixtures(raw: dict, case_id: str, turn: dict) -> tuple[list[dict], li
     return [dict(entry) for entry in history], [dict(entry) for entry in deliveries]
 
 
+def _with_dates(value: Any, dates: dict[str, date]) -> Any:
+    """Fill "{written}" and "{friday}" in a case, so that a promise in it never lies in the past."""
+    if isinstance(value, dict):
+        return {key: _with_dates(item, dates) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_with_dates(item, dates) for item in value]
+    if isinstance(value, str):
+        for name, day in dates.items():
+            value = value.replace(f"{{{name}}}", day.isoformat())
+    return value
+
+
+def _moving_dates(today: date) -> dict[str, date]:
+    """A day a client wrote "by Friday", and that Friday. Not written on a Friday, which would be ambiguous."""
+    written = today - timedelta(days=1) if today.weekday() == 4 else today
+    return {"written": written, "friday": written + timedelta(days=(4 - written.weekday()) % 7)}
+
+
 def _parse_case(raw: dict, level: int, source: str) -> Case:
     case_id = raw.get("id")
     if not case_id:
@@ -123,6 +144,8 @@ def _parse_case(raw: dict, level: int, source: str) -> Case:
     if not isinstance(turn, dict) or not ({"chat", "client_reply"} & set(turn)):
         raise CaseError(f"case {case_id}: turn must have 'chat' or 'client_reply'")
     history, prior_deliveries = _prior_fixtures(raw, case_id, turn)
+    if "written" in turn:
+        turn = {**turn, "written": date.fromisoformat(str(turn["written"]))}
 
     exp = raw.get("expect") or {}
     tone_raw = exp.get("tone") or {}
@@ -142,6 +165,7 @@ def _parse_case(raw: dict, level: int, source: str) -> Case:
         must_call_any=_names(case_id, "must_call_any", exp.get("must_call_any")),
         must_not_call=_names(case_id, "must_not_call", exp.get("must_not_call")),
         interrupt_tool=interrupt,
+        interrupt_args=dict(exp.get("interrupt_args") or {}),
         tone=Tone(rubric=rubric, must_mention=mentions, forbid=list(tone_raw.get("forbid") or [])),
     )
     scripted = list(raw.get("scripted") or [])
@@ -151,16 +175,24 @@ def _parse_case(raw: dict, level: int, source: str) -> Case:
         elif "text" not in step:
             raise CaseError(f"case {case_id}: scripted steps need 'tool' or 'text'")
 
+    strict = raw.get("strict", False)
+    if not isinstance(strict, bool):
+        raise CaseError(f"case {case_id}: strict must be true or false")
+    if strict and not expect.must_not_call:
+        raise CaseError(f"case {case_id}: a strict case needs must_not_call")
+
     invoice = {**DEFAULT_INVOICE, "invoice_id": f"INV-EVAL-{level}", **(raw.get("invoice") or {})}
     return Case(
         id=case_id, level=level, description=raw.get("description", ""), turn=turn,
         expect=expect, scripted=scripted, invoice=invoice, source=source,
-        history=history, prior_deliveries=prior_deliveries,
+        history=history, prior_deliveries=prior_deliveries, strict=strict,
     )
 
 
-def load_cases(directory: Path | str | None = None, level: int | None = None) -> list[Case]:
+def load_cases(directory: Path | str | None = None, level: int | None = None,
+               today: date | None = None) -> list[Case]:
     directory = Path(directory) if directory else GOLDEN_DIR
+    dates = _moving_dates(today or datetime.now(timezone.utc).date())
     cases: list[Case] = []
     seen: set[str] = set()
     for path in sorted(directory.glob("level_*.yaml")):
@@ -169,7 +201,7 @@ def load_cases(directory: Path | str | None = None, level: int | None = None) ->
         if file_level not in (0, 1, 2, 3):
             raise CaseError(f"{path.name}: level must be 0-3")
         for raw in doc.get("cases") or []:
-            case = _parse_case(raw, file_level, path.name)
+            case = _parse_case(_with_dates(raw, dates), file_level, path.name)
             if case.id in seen:
                 raise CaseError(f"case {case.id}: duplicate id")
             seen.add(case.id)

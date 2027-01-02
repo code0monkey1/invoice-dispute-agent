@@ -11,11 +11,13 @@ import logging
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from langchain_core.messages import AIMessage, HumanMessage
 
+from src.domain import dates
 from src.domain.chat import email_preflight, is_invoice_chat_message as invoice_chat_policy
 from src.domain.invoice import escalation_name, invoice_state as invoice_state_from_db, next_escalation_level, parse_public_invoice_id
 from src.email_drafts import DRAFT_LABELS, DraftPreparationError, is_email_information, resolve_email_request
 from src.middleware.dynamic_tools import tools_for_level
 from src.observability.tracer import langsmith_config, note_run_outcome
+from src.ports import ConversationStoreUnavailable
 from web import presentation
 from web.app import AI_UNAVAILABLE_DETAIL
 from web.identity import Caller
@@ -106,6 +108,8 @@ def create_chat_router(*, deps, runs, contexts, invoices, caller_dependency):
         config = deps.agent_session.thread_config(inv_id)
         try:
             snapshot = deps.agent_session.get_state(inv_id)
+        except ConversationStoreUnavailable:
+            raise
         except Exception:
             raise HTTPException(status_code=503, detail=AI_UNAVAILABLE_DETAIL)
         intent = resolve_email_request(req.message, (getattr(snapshot, 'values', None) or {}).get('messages', []))
@@ -127,6 +131,10 @@ def create_chat_router(*, deps, runs, contexts, invoices, caller_dependency):
             }
         user = caller.user()
         context = contexts.for_invoice(inv_id, user)
+        context.message_date, context.message_text = dates.utc_today(), req.message
+        named = dates.date_notes(dates.mentioned_dates(req.message, context.message_date))
+        if named:
+            context.invoice_context_summary += f"\nDates in the owner's current message, counted from today: {named}."
         context.suppress_email_drafts = intent is None and is_email_information(req.message)
         prepared = prepare_chat_email(req, invoice, context, config, snapshot, intent, before, request)
         if prepared is not None:
@@ -157,6 +165,8 @@ def create_chat_router(*, deps, runs, contexts, invoices, caller_dependency):
                     config=langsmith_config(config, run),
                 )
                 note_run_outcome(run, response)
+        except ConversationStoreUnavailable:
+            raise
         except Exception as e:
             if isinstance(e, DraftPreparationError) or (context.required_draft_tool and 'tool_use_failed' in str(e)):
                 raise HTTPException(status_code=503, detail='Could not prepare the email review card. Please try again.')
@@ -195,6 +205,8 @@ def create_chat_router(*, deps, runs, contexts, invoices, caller_dependency):
         if new_level is None:
             raise HTTPException(status_code=400, detail="This invoice is already at the highest level (Legal).")
         level_name = escalation_name(new_level)
+        # Raises if the chat can't be read, before anything changes: the draft that follows needs it.
+        deps.agent_session.get_state(invoice_id)
 
         invoices.set_escalation_level(invoice_id, new_level)
         config = deps.agent_session.thread_config(invoice_id)

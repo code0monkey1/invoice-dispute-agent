@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, afterEach, beforeAll } from 'vitest';
-import { render, screen, within } from '@testing-library/react';
+import { describe, it, expect, vi, afterEach } from 'vitest';
+import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import LandingPage from '../LandingPage';
@@ -15,75 +15,69 @@ const auth: AuthContextType = {
   enterAsGuest: vi.fn(),
 };
 
-function mockReducedMotion(reduce: boolean) {
-  vi.stubGlobal(
-    'matchMedia',
-    vi.fn().mockImplementation((query: string) => ({
-      matches: reduce && query.includes('prefers-reduced-motion'),
-      media: query,
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-      addListener: vi.fn(),
-      removeListener: vi.fn(),
-      dispatchEvent: vi.fn(),
-      onchange: null,
-    })),
-  );
-}
-
-function renderLanding() {
+function renderLanding(overrides: Partial<AuthContextType> = {}) {
   return render(
     <MemoryRouter>
-      <AuthContext.Provider value={auth}>
+      <AuthContext.Provider value={{ ...auth, ...overrides }}>
         <LandingPage />
       </AuthContext.Provider>
     </MemoryRouter>,
   );
 }
 
-// jsdom does not implement element scrolling, which the run's log uses.
-beforeAll(() => {
-  Element.prototype.scrollTo = vi.fn();
-});
-
 afterEach(() => {
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
+  vi.clearAllMocks();
 });
 
-describe('LandingPage hero', () => {
-  it('shows the agent run exactly once and no separate run section', () => {
-    mockReducedMotion(false);
+describe('LandingPage', () => {
+  it('renders the hero headline and interactive 4-step walkthrough', async () => {
     renderLanding();
-    expect(screen.getAllByRole('region', { name: /Agent run for INV-042/ })).toHaveLength(1);
-    expect(screen.queryByText(/See a full run on one invoice/i)).not.toBeInTheDocument();
+    expect(screen.getByText(/Stop chasing\./)).toBeInTheDocument();
+    expect(screen.getByText(/Start recovering\./)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Jump to step 1: Upload invoice/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Jump to step 2: Approve mail/i })).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: /Jump to step 2: Approve mail/i }));
+    expect(screen.getByText(/The AI is drafting the email on screen/i)).toBeInTheDocument();
   });
 
-  it('puts the run in the hero beside the headline', () => {
-    mockReducedMotion(false);
+  it('switches the Pick Your Chase scenario cards', async () => {
     renderLanding();
-    const hero = screen.getByRole('heading', { level: 1 }).closest('section')!;
-    expect(within(hero).getByRole('region', { name: /Agent run for INV-042/ })).toBeInTheDocument();
+    expect(screen.getByText(/Best for invoices 30-60 days late/i)).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: /Last chance/i }));
+    expect(screen.getByText(/Best for invoices 60\+ days late/i)).toBeInTheDocument();
   });
 
-  it('shows every step at once under reduced motion', () => {
-    mockReducedMotion(true);
-    renderLanding();
-    expect(screen.getByText('Step 13 of 13')).toBeInTheDocument();
+  it('opens the guest demo modal and starts a guest session', async () => {
+    const enterAsGuest = vi.fn();
+    renderLanding({ enterAsGuest });
+
+    await userEvent.click(screen.getAllByRole('button', { name: /Try live demo/i })[0]);
+    const dialog = await screen.findByRole('dialog', { name: 'Try the demo' });
+    expect(dialog).toBeInTheDocument();
+
+    await userEvent.type(screen.getByRole('textbox', { name: 'Your name' }), 'Maya');
+    await userEvent.click(screen.getByRole('button', { name: 'Start the demo' }));
+    expect(enterAsGuest).toHaveBeenCalledWith('Maya');
   });
 
-  it('keeps the live regions quiet while auto-playing', () => {
-    mockReducedMotion(false);
-    renderLanding();
-    expect(screen.getByText('Step 1 of 13')).toHaveAttribute('aria-live', 'off');
-    expect(screen.getByText(/I drop in the PDF/)).toHaveAttribute('aria-live', 'off');
+  it('shows an error toast when Google sign-in fails', async () => {
+    const signIn = vi.fn().mockRejectedValue(new Error('OAuth down'));
+    renderLanding({ signIn });
+
+    await userEvent.click(screen.getAllByRole('button', { name: /Connect Gmail/i })[0]);
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Google sign-in isn't available/i);
   });
 
-  it('announces steps politely once the visitor takes control', async () => {
-    mockReducedMotion(false);
+  it('omits the trust strip, shows 12 AI-powered tools, and puts FAQ columns in independent stacks', () => {
     renderLanding();
-    await userEvent.click(screen.getByRole('button', { name: 'Pause the example' }));
-    expect(screen.getByText('Step 1 of 13')).toHaveAttribute('aria-live', 'polite');
-    expect(screen.getByText(/I drop in the PDF/)).toHaveAttribute('aria-live', 'polite');
+    expect(screen.queryByText(/You're in good company/i)).not.toBeInTheDocument();
+    expect(screen.getByText('12')).toBeInTheDocument();
+    expect(screen.getByText('AI-powered tools')).toBeInTheDocument();
+    const firstCard = screen.getByText(/Will InvoiceChaser send emails without my approval/i).closest('details')!;
+    const neighborCard = screen.getByText(/Do clients know I am using an AI tool/i).closest('details')!;
+    expect(firstCard.parentElement).not.toBe(neighborCard.parentElement);
+    expect(firstCard.parentElement!.parentElement!.className).toContain('items-start');
   });
 });

@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { AlertCircle, FileText, Sparkles, Upload, X } from 'lucide-react'
 import { useInvoiceFiles } from '../hooks/useInvoiceFiles'
+import { isIsoDate, isoDaysAgo } from './format'
 
 interface Props {
   open: boolean
@@ -11,7 +12,7 @@ interface Props {
     client_email: string
     invoice_amount: number
     amount_paid?: number
-    days_overdue: number
+    due_date: string
     jurisdiction: string
   }, file?: File) => void
   loading: boolean
@@ -24,7 +25,7 @@ const emptyForm = {
   client_email: '',
   invoice_amount: '',
   amount_paid: '0',
-  days_overdue: '',
+  due_date: '',
   jurisdiction: '',
 }
 
@@ -47,7 +48,7 @@ export default function InvoiceForm({ open, onClose, onSubmit, loading, error }:
       client_email: form.client_email.trim(),
       invoice_amount: parseFloat(form.invoice_amount),
       amount_paid: parseFloat(form.amount_paid || '0') || 0,
-      days_overdue: parseInt(form.days_overdue),
+      due_date: form.due_date,
       jurisdiction: form.jurisdiction.trim(),
     }, uploadedFile)
   }
@@ -66,7 +67,8 @@ export default function InvoiceForm({ open, onClose, onSubmit, loading, error }:
         client_name: extracted.client_name || current.client_name,
         client_email: extracted.client_email || current.client_email,
         invoice_amount: extracted.invoice_amount != null ? String(extracted.invoice_amount) : current.invoice_amount,
-        days_overdue: extracted.days_overdue != null ? String(extracted.days_overdue) : current.days_overdue,
+        due_date: isIsoDate(extracted.due_date) ? extracted.due_date
+          : extracted.days_overdue != null ? isoDaysAgo(extracted.days_overdue, new Date()) : current.due_date,
         jurisdiction: extracted.jurisdiction || current.jurisdiction,
       }))
       setParseWarnings(parsed.warnings || [])
@@ -84,7 +86,7 @@ export default function InvoiceForm({ open, onClose, onSubmit, loading, error }:
     { key: 'client_email', label: 'Client Email', placeholder: 'e.g. billing@acme.com', type: 'email', required: true },
     { key: 'invoice_amount', label: 'Invoice total ($)', placeholder: 'e.g. 5000.00', type: 'number', required: true },
     { key: 'amount_paid', label: 'Already paid ($)', placeholder: 'e.g. 0.00', type: 'number', required: false },
-    { key: 'days_overdue', label: 'Days Overdue', placeholder: 'e.g. 45', type: 'number', required: true },
+    { key: 'due_date', label: 'Due date', placeholder: '', type: 'date', required: true },
     { key: 'jurisdiction', label: 'Client location (for legal notices)', placeholder: 'e.g. California', type: 'text', required: true },
   ] as const
 

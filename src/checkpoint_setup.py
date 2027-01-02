@@ -2,7 +2,7 @@
 
 Run once per database, and again whenever langgraph-checkpoint-postgres is
 upgraded (it may add migrations; until then the app reports
-`migrations_behind` and keeps conversations in memory).
+`migrations_behind` and chats are unavailable).
 
     set -a; source ~/.config/invoice-chaser/checkpointer.env; set +a
     python -m src.checkpoint_setup
@@ -45,8 +45,10 @@ def main() -> int:
         return 2
 
     from langgraph.checkpoint.postgres import PostgresSaver
+    from psycopg_pool import ConnectionPool
 
-    pool = build_pool(url)
+    # A plain pool: the app's own refuses a database whose tables are not there yet.
+    pool = build_pool(url, ConnectionPool)
     try:
         PostgresSaver(pool).setup()
         with pool.connection() as conn:

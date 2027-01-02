@@ -14,12 +14,19 @@ from src.domain.invoice import (
     build_invoice_storage_id,
     clean_client_details,
     compute_balance,
+    days_overdue,
     escalation_target,
     invoice_state,
     is_escalation_level,
     parse_public_invoice_id,
 )
-from src.ports import AgentSession, CommunicationLog, InvoiceStore, PaymentProofStore
+from src.ports import (
+    AgentSession,
+    CommunicationLog,
+    ConversationStoreUnavailable,
+    InvoiceStore,
+    PaymentProofStore,
+)
 
 logger = logging.getLogger("invoicechaser")
 
@@ -49,8 +56,8 @@ def safe_filename(filename: str) -> str:
     return cleaned or "invoice"
 
 
-def present_invoice(invoice: dict | None) -> dict | None:
-    """Add the user-facing invoice number to invoice payloads."""
+def present_invoice(invoice: dict | None, today: date | None = None) -> dict | None:
+    """Add the user-facing invoice number, balance and current days overdue to invoice payloads."""
     if not invoice:
         return None
 
@@ -58,8 +65,12 @@ def present_invoice(invoice: dict | None) -> dict | None:
     payload["invoice_id"] = parse_public_invoice_id(payload["id"])
     payload["amount_paid"] = float(payload.get("amount_paid", 0) or 0)
     payload["invoice_amount"] = float(payload.get("invoice_amount", 0) or 0)
+    payload["days_overdue"] = days_overdue(payload, today)
     payload["balance_due"] = compute_balance(payload["invoice_amount"], payload["amount_paid"])
     return payload
+
+
+APPROVAL_UNKNOWN = object()
 
 
 class InvoiceUseCases:
@@ -84,6 +95,9 @@ class InvoiceUseCases:
             raise InvoiceExists(fields["invoice_id"])
 
         balance_due = compute_balance(fields["invoice_amount"], fields["amount_paid"])
+        due_date = fields.get("due_date")
+        due_date = due_date.isoformat() if due_date else None
+        overdue = days_overdue({"due_date": due_date, "days_overdue": fields.get("days_overdue")})
         file_metadata = file_metadata or {}
         invoice = present_invoice(self._invoices.create_invoice(
             invoice_id=storage_id,
@@ -92,7 +106,8 @@ class InvoiceUseCases:
             client_email=fields["client_email"],
             invoice_amount=fields["invoice_amount"],
             amount_paid=fields["amount_paid"],
-            days_overdue=fields["days_overdue"],
+            days_overdue=overdue,
+            due_date=due_date,
             jurisdiction=fields["jurisdiction"],
             status="paid" if balance_due <= 0 else "active",
             invoice_file_path=file_metadata.get("path"),
@@ -107,7 +122,8 @@ class InvoiceUseCases:
             "invoice_amount": fields["invoice_amount"],
             "amount_paid": fields["amount_paid"],
             "balance_due": balance_due,
-            "days_overdue": fields["days_overdue"],
+            "days_overdue": overdue,
+            "due_date": due_date or "",
             "jurisdiction": fields["jurisdiction"],
             "escalation_level": 1,
             "status": "paid" if balance_due <= 0 else "active",
@@ -160,6 +176,7 @@ class InvoiceUseCases:
             invoice_amount=fields["invoice_amount_cents"] / 100,
             amount_paid=0,
             days_overdue=max(0, (today - due).days),  # not due yet is not overdue
+            due_date=due.isoformat(),
             jurisdiction=fields["jurisdiction"],
             status="active",
             invoice_file_path=fields["storage_path"],
@@ -167,7 +184,7 @@ class InvoiceUseCases:
             invoice_file_mime="application/pdf",
             invoice_file_size=fields["file_size"],
         )
-        return present_invoice(invoice)
+        return present_invoice(invoice, today)
 
     def list_for_user(self, user_id: str) -> list[dict]:
         """The user's invoices with message counts and any draft waiting for approval."""
@@ -184,8 +201,9 @@ class InvoiceUseCases:
         proofs = self._waiting_proofs(open_ids)
         for row in presented:
             action = actions.get(row["id"])
-            row["pending_action"] = action
-            row["awaiting_approval"] = action is not None
+            unknown = action is APPROVAL_UNKNOWN
+            row["pending_action"] = None if unknown else action
+            row["awaiting_approval"] = None if unknown else action is not None
             row["payment_proof_waiting"] = row["id"] in proofs
         return presented
 
@@ -199,10 +217,15 @@ class InvoiceUseCases:
             logger.exception("Could not read waiting payment proofs")
             return set()
 
-    def pending_approval_action(self, invoice_id: str) -> str | None:
-        """The tool name of a draft waiting for the user's approval, if any."""
+    def pending_approval_action(self, invoice_id: str):
+        """The tool name of a draft waiting for the user's approval, if any.
+
+        APPROVAL_UNKNOWN when saved conversations can't be read right now.
+        """
         try:
             pending = self._sessions.pending(invoice_id)
+        except ConversationStoreUnavailable:
+            return APPROVAL_UNKNOWN
         except Exception:
             logger.exception("Could not read agent state for invoice %s", invoice_id)
             return None
@@ -216,8 +239,12 @@ class InvoiceUseCases:
         saved = clean_client_details(updates)
         if saved:
             self._invoices.update_invoice(invoice_id, **saved)
-        self._sessions.update_state(invoice_id, saved)
-        return self._sessions.get_state(invoice_id).values
+        try:
+            self._sessions.update_state(invoice_id, saved)
+            return self._sessions.get_state(invoice_id).values
+        except ConversationStoreUnavailable:
+            # Saved on the invoice; the next chat message syncs it to the agent.
+            return invoice_state(self._invoices.get_invoice(invoice_id))
 
     def update_sender(self, invoice_id: str, updates: dict) -> None:
         if updates:

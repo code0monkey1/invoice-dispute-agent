@@ -4,6 +4,7 @@ import logging
 from collections.abc import Callable
 from email.utils import parseaddr
 
+from src.domain.dates import written_on
 from src.ports import CommunicationLog, InvoiceStore
 
 logger = logging.getLogger("invoicechaser")
@@ -83,7 +84,10 @@ class InboundReplyUseCases:
             )
             return "stored_unverified"
 
-        handle_verified(invoice, data.get("from", ""), data.get("subject", ""), body,
+        headers = received.get("headers")
+        headers = {str(k).lower(): v for k, v in headers.items()} if isinstance(headers, dict) else {}
+        wrote = written_on(headers.get("date"), received.get("created_at") or data.get("created_at") or event.get("created_at"))
+        handle_verified(invoice, data.get("from", ""), data.get("subject", ""), body, wrote,
                         email_id=data.get("email_id"),
                         attachments=received.get("attachments") or data.get("attachments") or [])
         return "stored"

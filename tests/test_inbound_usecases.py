@@ -64,5 +64,6 @@ def test_verified_client_reply_is_delegated_after_fetching_the_body():
 
     assert status == "stored"
     assert fetched == ["em-1"]
-    assert handled == [((invoice, "Sam <ap@acme.example>", "Re: invoice", "Paying Friday"),
-                        {"email_id": "em-1", "attachments": []})]
+    assert [(args[:4], mail) for args, mail in handled] == [
+        ((invoice, "Sam <ap@acme.example>", "Re: invoice", "Paying Friday"),
+         {"email_id": "em-1", "attachments": []})]

@@ -34,7 +34,7 @@ flowchart LR
     UC --> Ports["src/ports.py<br/>interfaces"]
     Adapters["Supabase and agent-session adapters;<br/>Gmail, Resend and summary services"] -. implement / supply .-> Ports
     Web --> Adapters
-    Adapters --> External[("Supabase / Postgres,<br/>Gmail, Resend, Groq, Tavily")]
+    Adapters --> External[("Supabase / Postgres,<br/>Gmail, Resend, Groq, Tavily,<br/>Cloudflare Workers AI (backup)")]
     Web --> Agent["LangGraph agent,<br/>tools and middleware"]
     Agent --> External
 ```
@@ -196,7 +196,7 @@ sequenceDiagram
     end
 ```
 
-A promise to pay can save a validated `follow_up_date` when its pending action is approved. Settlement stops further chasing and hides pending approval cards. Conditional writes protect the paid state from a racing approval.
+A promise to pay can save a validated `follow_up_date` when its pending action is approved. "By Friday" is counted from the day the client wrote it, and the approval card shows the full date, lets the owner change it, and can draft an email confirming it to the client. Days overdue are counted from the saved `due_date`. Settlement stops further chasing and hides pending approval cards. Conditional writes protect the paid state from a racing approval.
 
 ### 5. Saved summary and conversation history
 
@@ -319,7 +319,7 @@ git clone https://github.com/code0monkey1/invoice-dispute-agent.git
 cd invoice-dispute-agent
 python -m venv .venv
 source .venv/bin/activate
-pip install -r requirements.txt
+pip install -r requirements-dev.txt
 npm --prefix frontend install
 cp .env.example .env
 ```
@@ -341,12 +341,14 @@ Open http://localhost:5173. Vite proxies `/api` to the backend.
 Run the project checks from the repository root:
 
 ```bash
-.venv/bin/python -m pytest -q
+.venv/bin/python -m pytest -q -n auto
 cd frontend
 npm test
 npm run lint
 npm run build
 ```
+
+If Groq is out of quota or down, model calls go to the same model on Cloudflare Workers AI, when `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_AI_TOKEN` are set (`src/models.py`). Client details then reach Cloudflare too. The evals use the same backup and the scorecard says how many calls it answered; `python -m evals.run --backup-only` tests the agent on the backup alone.
 
 The deterministic evaluation tests run with pytest. The live chasing-agent golden set (`python -m evals.run`) and summary evaluation (`python -m evals.summary`) use provider models and have separate CI gates. For prompt, tool or agent changes, use the dedicated evaluation Groq organization, run one evaluation at a time, and preserve the existing baselines and thresholds. See [summary evaluation](docs/conversation-summary.md#summary-golden-evaluation) and the workflows in `.github/workflows/`.
 

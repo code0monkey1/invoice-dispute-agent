@@ -39,6 +39,7 @@ EMAIL_LOG_LABELS = {
     "record_partial_payment": "Partial Payment",
     "mark_invoice_pending": "Payment Pending",
     "mark_invoice_paid": "Invoice Paid",
+    "escalate_dispute": "Escalation",
 }
 
 
@@ -183,6 +184,7 @@ def extract_state(response):
         "jurisdiction": response.get("jurisdiction", ""),
         "status": response.get("status", "active"),
         "follow_up_date": response.get("follow_up_date", "") or "",
+        "due_date": response.get("due_date", "") or "",
         "communication_history": response.get("communication_history", []),
     }
 

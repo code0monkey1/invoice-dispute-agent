@@ -1,5 +1,6 @@
 from langchain.agents import AgentState
 from dataclasses import dataclass
+from datetime import date
 
 
 class InvoiceDisputeState(AgentState):
@@ -15,6 +16,7 @@ class InvoiceDisputeState(AgentState):
     jurisdiction: str            # e.g., "California", "England and Wales"
     status: str                  # active, pending, paid
     follow_up_date: str          # YYYY-MM-DD the client promised to pay by (status pending)
+    due_date: str                # YYYY-MM-DD, '' for invoices saved before due dates were stored
     gmail_thread_id: str         # Gmail thread ID for tracking replies
     gmail_message_ids: list      # List of sent message IDs
 
@@ -38,6 +40,10 @@ class FreelancerContext:
     # True for runs started by text from outside the app (a client's reply).
     # Such runs can't use tools that change state without an approval step.
     untrusted_input: bool = False
+    # The day the message that started this run was written, and its text. Dates
+    # in it are counted from that day. Not set when a run resumes after a decision.
+    message_date: date | None = None
+    message_text: str = ""
     # Set only by the authorized current owner chat request, never persisted.
     required_draft_tool: str | None = None
     # Informational owner turns and completed email approvals cannot redraft.

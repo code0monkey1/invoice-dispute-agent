@@ -6,6 +6,14 @@ not inherit from them. Domain values cross these boundaries as plain dicts.
 from typing import Any, Protocol
 
 
+class ConversationStoreUnavailable(RuntimeError):
+    """The agent's saved conversations can't be read or written right now.
+
+    Any AgentSession call can raise it. Never treat it as an empty conversation
+    or as "nothing is waiting for approval": both are unknown.
+    """
+
+
 class InvoiceStore(Protocol):
     def create_invoice(self, **fields) -> dict: ...
     def get_invoice(self, invoice_id: str) -> dict | None: ...

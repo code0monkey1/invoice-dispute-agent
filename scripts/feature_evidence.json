@@ -9,6 +9,11 @@
     "target": "tests/test_create_validation.py::test_same_number_for_two_users_is_two_invoices",
     "description": "The API accepted the same invoice number for two different users and stored two separately owned invoices."
   },
+  "promised-payment-date": {
+    "mode": "browser-video",
+    "target": "e2e/promised-payment-date.e2e.ts",
+    "description": "A client's 'by Friday' became the right full date on the approval card. The freelancer changed it, asked for a confirmation email, and approved that email with the changed date in it."
+  },
   "reminder-sign-off-and-log": {
     "mode": "browser-video",
     "target": "e2e/reminder-sign-off-and-log.e2e.ts",
@@ -18,6 +23,16 @@
     "mode": "browser-video",
     "target": "e2e/settled-invoice.e2e.ts",
     "description": "A freelancer marked an invoice as settled. It then showed no balance on the invoice page and the dashboard, and the communication log listed settling as an internal note instead of a sent email."
+  },
+  "escalation-approval": {
+    "mode": "browser-video",
+    "target": "e2e/escalation-approval.e2e.ts",
+    "description": "A freelancer asked the agent to escalate an invoice. The invoice stayed at Friendly until they confirmed the card, then moved to Formal."
+  },
+  "landing-page": {
+    "mode": "browser-video",
+    "target": "e2e/landing-page.e2e.ts",
+    "description": "The restored landing page walkthrough, scenario selector, keyboard-safe demo modal, and phone layout all work cleanly."
   },
   "client-payment-details": {
     "mode": "browser-video",

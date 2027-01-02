@@ -14,7 +14,8 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 
-from src.domain.invoice import parse_public_invoice_id
+from src.domain.invoice import days_overdue, parse_public_invoice_id
+from src.models import ask_model
 
 logger = logging.getLogger(__name__)
 CHUNK_CHARS = 24_000
@@ -86,7 +87,8 @@ def collect(invoice_id: str, agent, store) -> Sources:
     ]
     return Sources(
         version=hashlib.sha256(transcript.encode()).hexdigest(), communications=transcript,
-        invoice={**{key: invoice.get(key) for key in FACT_FIELDS}, 'id': parse_public_invoice_id(invoice_id)}, pending_approval=pending,
+        invoice={**{key: invoice.get(key) for key in FACT_FIELDS}, 'id': parse_public_invoice_id(invoice_id),
+                 'days_overdue': days_overdue(invoice)}, pending_approval=pending,
         empty=not messages and not communications,
     )
 
@@ -129,16 +131,15 @@ def read(invoice_id: str, agent, store) -> dict:
 
 
 def _call_model(payload: dict, model_name: str | None = None) -> str:
-    from langchain.chat_models import init_chat_model
     from langchain_core.messages import HumanMessage, SystemMessage
     prompt = (Path(__file__).resolve().parents[1] / 'prompts' / 'v1' / 'conversation_summary.txt').read_text()
     model_name = model_name or os.getenv('SUMMARY_MODEL') or 'openai/gpt-oss-20b'
     reasoning = {'reasoning_effort': 'low'} if 'gpt-oss' in model_name or model_name.startswith('qwen/') else {}
-    model = init_chat_model(
-        model_name, model_provider='groq',
+    messages = [SystemMessage(content=prompt), HumanMessage(content=_json(payload))]
+    result = ask_model(
+        model_name, lambda model: model.invoke(messages),
         temperature=0, timeout=MODEL_TIMEOUT_SECONDS, max_retries=0, max_tokens=2000, **reasoning,
     )
-    result = model.invoke([SystemMessage(content=prompt), HumanMessage(content=_json(payload))])
     text = _text(result.content).strip()
     if not text:
         raise ValueError('empty_model_output')

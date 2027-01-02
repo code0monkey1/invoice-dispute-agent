@@ -29,7 +29,7 @@ The app cannot see the owner's bank account. A receipt can be wrong, reused, for
 ## Consequences
 
 - The database needs the `payment_proofs` table (`supabase/schema.sql`). Without it, replies go to the agent as before.
-- The text of the client's email and PDFs is sent to the model provider, as email text already was.
+- The text of the client's email and PDFs is sent to the model provider (Groq, or Cloudflare when Groq is unavailable), as email text already was.
 - Each reply that mentions a payment or has a PDF costs one extra short model call. If it fails, a reply with a PDF still becomes evidence, marked as unchecked.
 - Scanned PDFs are not read. The owner opens them. Payments in other currencies are flagged, because invoices have no currency field.
 - When the reading or its prompt changes, `python -m evals.payment_proof` must pass, with no false match.

@@ -5,14 +5,29 @@
 #
 # Needs the GROQ_API_KEY repository secret. Optional repository variables:
 # GROQ_MODEL (agent model) and EVAL_JUDGE_MODEL (judge model).
+# Optional secrets CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_AI_TOKEN: the backup AI
+# service then answers when Groq's daily quota runs out (src/models.py). The
+# scorecard says how many calls it took. Run by hand with "backup" ticked to
+# test the agent on the backup alone.
+#
+# A pass is reused while nothing the check depends on has changed
+# (scripts/eval_key.py): the same code, prompts, cases, packages and models.
+# Passes count across pull requests; failures are never kept. A run started by
+# hand never reuses one.
 name: Agent eval
 
 on:
   pull_request:
   workflow_dispatch:
+    inputs:
+      backup:
+        description: Run the agent on the backup AI service only
+        type: boolean
+        default: false
 
 permissions:
   contents: read
+  actions: read
   pull-requests: write
 
 concurrency:
@@ -39,17 +54,17 @@ jobs:
           python - <<'PY'
           import os, subprocess
           changed = [] if os.environ['EVENT'] == 'workflow_dispatch' else subprocess.check_output(
-              ['git','diff','--name-only',os.environ['BASE'],os.environ['HEAD']],text=True).splitlines()
-          summary_files = {'src/services/conversation_summary.py','src/prompts/v1/conversation_summary.txt','evals/summary.py','evals/summary_cases.json','evals/summary_sequences.json','src/usecases/conversations.py','web/routers/conversations.py','web/presentation.py','web/bootstrap.py','src/adapters/supabase/__init__.py','.github/workflows/evals.yml'}
+              ['git','diff','--name-only',f"{os.environ['BASE']}...{os.environ['HEAD']}"],text=True).splitlines()
+          summary_files = {'src/models.py','src/services/conversation_summary.py','src/prompts/v1/conversation_summary.txt','evals/summary.py','evals/summary_cases.json','evals/summary_sequences.json','src/usecases/conversations.py','web/routers/conversations.py','web/presentation.py','web/bootstrap.py','src/adapters/supabase/__init__.py','.github/workflows/evals.yml'}
           proof_files = {'src/services/payment_proof_reader.py','src/domain/payment_proof.py','src/prompts/v1/payment_proof.txt','evals/payment_proof.py','evals/payment_proof_cases.yaml'}
           def agent_file(path):
-              return path not in proof_files and (path in {'src/agent.py','src/prompts.py','src/email_drafts.py','src/state.py','src/db.py','api/index.py','.github/workflows/evals.yml'} or path.startswith(('src/middleware/','src/tools/','src/domain/','src/usecases/','src/adapters/','web/'))
+              return path not in proof_files and (path in {'src/agent.py','src/models.py','src/prompts.py','src/email_drafts.py','src/state.py','src/db.py','api/index.py','.github/workflows/evals.yml'} or path.startswith(('src/middleware/','src/tools/','src/domain/','src/usecases/','src/adapters/','web/'))
                   or (path.startswith('src/prompts/') and path not in summary_files)
                   or (path.startswith('evals/') and not path.startswith(('evals/summary','evals/results/summary'))))
           dispatch = os.environ['EVENT'] == 'workflow_dispatch'
           with open(os.environ['GITHUB_OUTPUT'],'a') as f:
               f.write(f"agent={str(dispatch or any(agent_file(p) for p in changed)).lower()}\n")
-              f.write(f"proof={str(dispatch or any(p in proof_files or p in {'src/usecases/payment_proofs.py','.github/workflows/evals.yml'} for p in changed)).lower()}\n")
+              f.write(f"proof={str(dispatch or any(p in proof_files or p in {'src/usecases/payment_proofs.py','src/models.py','.github/workflows/evals.yml'} for p in changed)).lower()}\n")
               f.write(f"summary={str(dispatch or any(p in summary_files for p in changed)).lower()}\n")
           PY
 
@@ -61,31 +76,38 @@ jobs:
     timeout-minutes: 60
     env:
       GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_AI_TOKEN: ${{ secrets.CLOUDFLARE_AI_TOKEN }}
       GROQ_MODEL: ${{ vars.GROQ_MODEL }}
       EVAL_JUDGE_MODEL: ${{ vars.EVAL_JUDGE_MODEL }}
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: ./.github/actions/python-env
+      - uses: ./.github/actions/earlier-pass
+        id: earlier
         with:
-          python-version-file: .python-version
-          cache: pip
-      - run: pip install -r requirements.txt
+          suite: agent
 
       - name: Run the golden set
         id: eval
+        if: ${{ !steps.earlier.outputs.run }}
+        # Groq's free tier allows about three cases a minute. With the backup to
+        # take the rest there is nothing to wait for; the runner slows down by
+        # itself if both services run out.
         run: |
           set +e
-          python -m evals.run --out-dir eval-out --baseline evals/results/baseline.json --pace 20
+          if [ -n "$CLOUDFLARE_AI_TOKEN" ]; then pace=0; else pace=20; fi
+          python -m evals.run --out-dir eval-out --baseline evals/results/baseline.json --pace "$pace" ${{ inputs.backup && '--backup-only' || '' }}
           echo "code=$?" >> "$GITHUB_OUTPUT"
 
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && !steps.earlier.outputs.run
         with:
           name: eval-results
           path: eval-out/
 
       - name: Post the scorecard on the PR
-        if: github.event_name == 'pull_request' && hashFiles('eval-out/latest.md') != ''
+        if: github.event_name == 'pull_request' && !steps.earlier.outputs.run && hashFiles('eval-out/latest.md') != ''
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
@@ -94,7 +116,7 @@ jobs:
             || gh pr comment "$PR" --body-file eval-out/latest.md
 
       - name: Fail if a gate failed
-        if: steps.eval.outputs.code != '0'
+        if: ${{ !steps.earlier.outputs.run && steps.eval.outputs.code != '0' }}
         env:
           CODE: ${{ steps.eval.outputs.code }}
         run: |
@@ -105,37 +127,58 @@ jobs:
           fi
           exit 1
 
+      # Last, so only a pass gets here.
+      - name: Remember this pass
+        if: github.event_name == 'pull_request' && !steps.earlier.outputs.run
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.earlier.outputs.key }}
+          path: eval-out/
+          if-no-files-found: error
+          overwrite: true
+
   summary-evaluation:
-    # Share the evaluation quota sequentially with the chasing-agent run.
-    needs: [changes, agent-evaluation]
-    if: always() && !cancelled() && needs.changes.result == 'success' && needs.changes.outputs.summary == 'true' && (github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository)
+    needs: changes
+    if: needs.changes.outputs.summary == 'true' && (github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
       GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_AI_TOKEN: ${{ secrets.CLOUDFLARE_AI_TOKEN }}
       SUMMARY_MODEL: ${{ vars.SUMMARY_MODEL || 'openai/gpt-oss-20b' }}
       SUMMARY_JUDGE_MODEL: ${{ vars.SUMMARY_JUDGE_MODEL || 'qwen/qwen3.8-27b' }}
       LANGSMITH_TRACING: 'false'
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: ./.github/actions/python-env
+      - uses: ./.github/actions/earlier-pass
+        id: earlier
         with:
-          python-version-file: .python-version
-          cache: pip
-      - run: pip install -r requirements.txt
+          suite: summary
       - name: Judge the summary golden set (85% minimum)
+        if: ${{ !steps.earlier.outputs.run }}
         run: python -m evals.summary --out-dir summary-eval-out
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && !steps.earlier.outputs.run
         with:
           name: summary-eval-results
           path: summary-eval-out/
       - name: Save scorecard in job summary
-        if: always()
+        if: always() && !steps.earlier.outputs.run
         run: |
           if [ -f summary-eval-out/summary-latest.md ]; then
             cat summary-eval-out/summary-latest.md >> "$GITHUB_STEP_SUMMARY"
           fi
+      # Last, so only a pass gets here.
+      - name: Remember this pass
+        if: github.event_name == 'pull_request' && !steps.earlier.outputs.run
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.earlier.outputs.key }}
+          path: summary-eval-out/
+          if-no-files-found: error
+          overwrite: true
 
   payment-proof-evaluation:
     # Reads payment details in client emails: one short call per case, about 25.
@@ -146,28 +189,40 @@ jobs:
     timeout-minutes: 15
     env:
       GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_AI_TOKEN: ${{ secrets.CLOUDFLARE_AI_TOKEN }}
       PAYMENT_PROOF_MODEL: ${{ vars.PAYMENT_PROOF_MODEL }}
       LANGSMITH_TRACING: 'false'
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: ./.github/actions/python-env
+      - uses: ./.github/actions/earlier-pass
+        id: earlier
         with:
-          python-version-file: .python-version
-          cache: pip
-      - run: pip install -r requirements.txt
+          suite: payment-proof
       - name: Score the payment details cases
+        if: ${{ !steps.earlier.outputs.run }}
         run: python -m evals.payment_proof --out-dir proof-eval-out --pace 5
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && !steps.earlier.outputs.run
         with:
           name: payment-proof-eval-results
           path: proof-eval-out/
       - name: Save scorecard in job summary
-        if: always()
+        if: always() && !steps.earlier.outputs.run
         run: |
           if [ -f proof-eval-out/payment-proof-latest.md ]; then
             cat proof-eval-out/payment-proof-latest.md >> "$GITHUB_STEP_SUMMARY"
           fi
+      # Last, so only a pass gets here.
+      - name: Remember this pass
+        if: github.event_name == 'pull_request' && !steps.earlier.outputs.run
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.earlier.outputs.key }}
+          path: proof-eval-out/
+          if-no-files-found: error
+          overwrite: true
 
   golden-set:
     if: always()

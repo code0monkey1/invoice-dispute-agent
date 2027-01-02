@@ -53,6 +53,13 @@ def test_gate_enforces_absolute_thresholds(results, reason):
     assert any(reason in f for f in failures), failures
 
 
+def test_one_failed_strict_case_blocks_even_above_the_average():
+    followed = result(tools=False, judge=5)
+    followed.strict = True
+    failures = gate(summarize([result(judge=5)] * 35 + [followed], model="m", judge_model="j"))
+    assert len(failures) == 1 and "strict case c1" in failures[0]
+
+
 def test_gate_passes_a_clean_run():
     assert gate(summarize([result(judge=5)] * 10, model="m", judge_model="j")) == []
 

@@ -1,6 +1,6 @@
 import { FileText, Shield, MessageSquare, ChevronUp, Pencil, Check, X, User } from 'lucide-react'
 import EscalationBadge from '../EscalationBadge'
-import { formatPromiseDate, shownAmounts } from '../format'
+import { formatOverdue, formatPromiseDate, shownAmounts } from '../format'
 import type { useChatPanel } from '../../hooks/useChatPanel'
 import { DecidedPaymentProofs } from './PaymentProofs'
 import { SettledNotice } from './SettledNotice'
@@ -34,6 +34,7 @@ export function ChatSidebar({ panel }: { panel: ReturnType<typeof useChatPanel> 
     senderBusiness,
     setSenderBusiness,
     savingSender,
+    chatPaused,
     interrupt,
     agentState,
     communicationLog,
@@ -55,11 +56,11 @@ export function ChatSidebar({ panel }: { panel: ReturnType<typeof useChatPanel> 
       {/* Sidebar: stacks under the conversation below lg */}
       <div className="w-full lg:w-72 lg:flex-shrink-0 space-y-4 lg:overflow-y-auto">
         {/* Invoice Details */}
-        <div className="bg-white border border-gray-200/80 rounded-xl overflow-hidden shadow-card animate-fade-up">
-          <div className="bg-gradient-to-r from-coral/10 to-orange-50 px-5 py-3 border-b border-orange-100/50 flex items-center justify-between">
+        <div className="bg-white border border-orange-100/80 rounded-2xl overflow-hidden shadow-sm animate-fade-up">
+          <div className="bg-gradient-to-r from-orange-50/90 to-amber-50/40 px-5 py-3 border-b border-orange-100/60 flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <div className="w-6 h-6 rounded-lg bg-gradient-to-br from-coral to-coral-2 flex items-center justify-center">
-                <FileText className="w-3 h-3 text-ink" />
+              <div className="w-6 h-6 rounded-lg bg-gradient-to-br from-[#FF6B35] to-[#FF8F65] flex items-center justify-center shadow-sm">
+                <FileText className="w-3 h-3 text-white" />
               </div>
               <h3 className="text-xs font-bold text-body uppercase tracking-widest">Invoice Details</h3>
             </div>
@@ -128,7 +129,8 @@ export function ChatSidebar({ panel }: { panel: ReturnType<typeof useChatPanel> 
                     ...(agentState.status === 'pending' && agentState.follow_up_date
                       ? [['Promised by', formatPromiseDate(agentState.follow_up_date)]]
                       : []),
-                    ['Overdue', `${agentState.days_overdue} days`],
+                    ...(agentState.due_date ? [['Due', formatPromiseDate(agentState.due_date)]] : []),
+                    ['Overdue', formatOverdue(agentState.days_overdue)],
                     ['Jurisdiction', agentState.jurisdiction],
                   ].map(([label, value]) => (
                     <div key={label} className="flex justify-between items-baseline">
@@ -146,10 +148,10 @@ export function ChatSidebar({ panel }: { panel: ReturnType<typeof useChatPanel> 
 
         {/* Sender Details */}
         {agentState && agentState.invoice_id && senderLoaded && (
-          <div className="bg-white border border-gray-200/80 rounded-xl overflow-hidden shadow-card animate-fade-up" style={{ animationDelay: '30ms' }}>
-            <div className="bg-tint px-5 py-3 border-b border-line flex items-center justify-between">
+          <div className="bg-white border border-orange-100/80 rounded-2xl overflow-hidden shadow-sm animate-fade-up" style={{ animationDelay: '30ms' }}>
+            <div className="bg-gradient-to-r from-violet-50/70 to-white px-5 py-3 border-b border-violet-100/60 flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <div className="w-6 h-6 rounded-lg bg-ink flex items-center justify-center">
+                <div className="w-6 h-6 rounded-lg bg-gradient-to-br from-violet-500 to-purple-500 flex items-center justify-center shadow-sm">
                   <User className="w-3 h-3 text-white" />
                 </div>
                 <h3 className="text-xs font-bold text-body uppercase tracking-widest">Sender Details</h3>
@@ -229,9 +231,9 @@ export function ChatSidebar({ panel }: { panel: ReturnType<typeof useChatPanel> 
         )}
 
         {/* Escalation Control */}
-        <div className="bg-white border border-gray-200/80 rounded-xl overflow-hidden shadow-card animate-fade-up" style={{ animationDelay: '60ms' }}>
-          <div className="bg-tint px-5 py-3 border-b border-line flex items-center gap-2">
-            <div className="w-6 h-6 rounded-lg bg-ink flex items-center justify-center">
+        <div className="bg-white border border-orange-100/80 rounded-2xl overflow-hidden shadow-sm animate-fade-up" style={{ animationDelay: '60ms' }}>
+          <div className="bg-gradient-to-r from-amber-50/70 to-white px-5 py-3 border-b border-amber-100/60 flex items-center gap-2">
+            <div className="w-6 h-6 rounded-lg bg-gradient-to-br from-amber-500 to-orange-500 flex items-center justify-center shadow-sm">
               <Shield className="w-3 h-3 text-white" />
             </div>
             <h3 className="text-xs font-bold text-body uppercase tracking-widest">Escalation</h3>
@@ -266,7 +268,7 @@ export function ChatSidebar({ panel }: { panel: ReturnType<typeof useChatPanel> 
                 {agentState.escalation_level < 3 && (
                   <button
                     onClick={handleEscalate}
-                    disabled={loading || !!interrupt}
+                    disabled={loading || !!interrupt || chatPaused}
                     className="w-full inline-flex items-center justify-center gap-2 btn-coral text-xs font-bold rounded-xl py-2.5 shadow-card"
                   >
                     <ChevronUp className="w-3.5 h-3.5" />
@@ -295,9 +297,9 @@ export function ChatSidebar({ panel }: { panel: ReturnType<typeof useChatPanel> 
         {invoiceId && <DecidedPaymentProofs invoiceId={invoiceId} />}
 
         {/* Communication Log */}
-        <div className="bg-white border border-gray-200/80 rounded-xl overflow-hidden shadow-card animate-fade-up" style={{ animationDelay: '120ms' }}>
-          <div className="bg-tint px-5 py-3 border-b border-line flex items-center gap-2">
-            <div className="w-6 h-6 rounded-lg bg-ink flex items-center justify-center">
+        <div className="bg-white border border-orange-100/80 rounded-2xl overflow-hidden shadow-sm animate-fade-up" style={{ animationDelay: '120ms' }}>
+          <div className="bg-gradient-to-r from-teal-50/70 to-white px-5 py-3 border-b border-teal-100/60 flex items-center gap-2">
+            <div className="w-6 h-6 rounded-lg bg-gradient-to-br from-teal-500 to-emerald-500 flex items-center justify-center shadow-sm">
               <MessageSquare className="w-3 h-3 text-white" />
             </div>
             <h3 className="text-xs font-bold text-body uppercase tracking-widest">Communication Log</h3>

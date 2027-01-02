@@ -10,6 +10,8 @@ export interface Invoice {
   amount_paid: number;
   balance_due: number;
   days_overdue: number;
+  /** YYYY-MM-DD; missing on invoices saved before due dates were stored. */
+  due_date?: string | null;
   jurisdiction: string;
   escalation_level: number;
   communication_history: CommunicationEntry[];
@@ -21,7 +23,7 @@ export interface Invoice {
   invoice_file_mime?: string | null;
   invoice_file_size?: number | null;
   /** Set by GET /api/invoices: a draft or action is waiting for the user's approval. */
-  awaiting_approval?: boolean;
+  awaiting_approval?: boolean | null; // null: can't be checked right now
   pending_action?: string | null;
   /** The client sent payment details that wait for the user's decision. */
   payment_proof_waiting?: boolean;
@@ -88,6 +90,8 @@ export interface AgentState {
   balance_due: number;
   invoice_id: string;
   days_overdue: number;
+  /** YYYY-MM-DD; missing on invoices saved before due dates were stored. */
+  due_date?: string | null;
   jurisdiction: string;
   status: string;
   follow_up_date?: string | null;
@@ -106,6 +110,7 @@ export interface ConversationSummary extends SummaryMetadata {
   interrupt: Interrupt | null;
   has_history: boolean;
   has_outbound: boolean;
+  chat_notice?: string | null;
   communication_log?: CommLogEntry[];
   invoice_id: string;
   summary: string | null;
@@ -126,6 +131,8 @@ export interface ChatResponse {
   email_note?: string;
   communications?: SupabaseCommEntry[];
   communication_log?: CommLogEntry[];
+  /** Set while the chat and any waiting approval can't be read; the rest of the page still works. */
+  chat_notice?: string | null;
 }
 
 export interface InvoiceCreateResponse {

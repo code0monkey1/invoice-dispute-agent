@@ -18,9 +18,8 @@ def create_health_router(
     @router.get("/api/health")
     def health():
         store = checkpointer_status()
-        degraded = store["store"] == "memory" and (
-            os.getenv("VERCEL_ENV") == "production"
-            or store["reason"] != "not_configured"
+        degraded = store["store"] == "unavailable" or (
+            store["store"] == "memory" and os.getenv("VERCEL_ENV") == "production"
         )
         return {
             "status": "degraded" if degraded else "ok",
