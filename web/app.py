@@ -17,10 +17,14 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from src.errors import DatabaseUnavailable, InvoiceAlreadyExists
+from src.ports import ConversationStoreUnavailable
 
 logger = logging.getLogger("invoicechaser")
 
 DATABASE_UNAVAILABLE_DETAIL = "We couldn't reach the database just now, so this didn't finish. Please try again in a moment."
+# For a page that is only being viewed: an email may have gone out just before the chat was lost.
+CHAT_UNAVAILABLE_NOTICE = "Your chat and approvals are temporarily unavailable. They'll be back here as soon as we can reach them."
+CHAT_UNAVAILABLE_DETAIL = "Your chat and approvals are temporarily unavailable. Nothing has been sent. Please try again in a few minutes."
 UNEXPECTED_ERROR_DETAIL = "Something went wrong on our side. Please try again in a moment."
 AI_UNAVAILABLE_DETAIL = "The AI assistant isn't responding right now. Please try again in a moment."
 
@@ -89,6 +93,11 @@ async def database_unavailable(request: Request, exc: DatabaseUnavailable):
     return JSONResponse(status_code=503, content={"detail": DATABASE_UNAVAILABLE_DETAIL}, headers={"Retry-After": "5"})
 
 
+async def conversation_store_unavailable(request: Request, exc: ConversationStoreUnavailable):
+    logger.warning("Conversation store unavailable on %s %s: %s", request.method, request.url.path, exc)
+    return JSONResponse(status_code=503, content={"detail": CHAT_UNAVAILABLE_DETAIL}, headers={"Retry-After": "5"})
+
+
 async def unexpected_error(request: Request, exc: Exception):
     # Log the details; never send stack traces or internal messages to the browser.
     logger.exception("Unhandled error on %s %s", request.method, request.url.path, exc_info=exc)
@@ -126,6 +135,7 @@ def create_app(deps: Deps, identity) -> FastAPI:
     app.add_exception_handler(RequestValidationError, request_validation_error)
     app.add_exception_handler(InvoiceAlreadyExists, invoice_already_exists)
     app.add_exception_handler(DatabaseUnavailable, database_unavailable)
+    app.add_exception_handler(ConversationStoreUnavailable, conversation_store_unavailable)
     app.add_exception_handler(Exception, unexpected_error)
 
     app.add_middleware(

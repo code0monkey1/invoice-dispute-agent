@@ -24,9 +24,14 @@
     "target": "e2e/settled-invoice.e2e.ts",
     "description": "A freelancer marked an invoice as settled. It then showed no balance on the invoice page and the dashboard, and the communication log listed settling as an internal note instead of a sent email."
   },
+  "escalation-approval": {
+    "mode": "browser-video",
+    "target": "e2e/escalation-approval.e2e.ts",
+    "description": "A freelancer asked the agent to escalate an invoice. The invoice stayed at Friendly until they confirmed the card, then moved to Formal."
+  },
   "landing-page": {
     "mode": "browser-video",
     "target": "e2e/landing-page.e2e.ts",
-    "description": "The landing page stays still on phones while the example plays, and its demo pop-up works by keyboard."
+    "description": "The restored landing page walkthrough, scenario selector, keyboard-safe demo modal, and phone layout all work cleanly."
   }
 }

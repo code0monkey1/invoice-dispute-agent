@@ -1,64 +1,85 @@
+# On a PR: run the test its description declares (docs/feature-evidence.md).
+# On the merge commit in main: run it again, recording, and post it to Slack.
+# The second part listens to `push`: since December 2, 2026 GitHub refuses to
+# start pull_request_target workflows on public repositories by default.
 name: Feature evidence
 
 on:
   pull_request:
     branches: [main]
     types: [opened, reopened, synchronize, edited]
-  pull_request_target:
+  push:
     branches: [main]
-    types: [closed]
 
 permissions:
   contents: read
 
+concurrency:
+  # Opening a PR and editing its description seconds later needs one run, not two.
+  group: feature-evidence-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
 jobs:
   test:
-    if: github.event_name == 'pull_request' || github.event.pull_request.merged == true
+    permissions:
+      contents: read
+      pull-requests: read
     runs-on: ubuntu-latest
     timeout-minutes: 15
     outputs:
       mode: ${{ steps.selection.outputs.mode }}
+      pr-url: ${{ steps.merged.outputs.pr-url }}
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event_name == 'pull_request_target' && github.event.pull_request.merge_commit_sha || github.sha }}
-          fetch-depth: 0
           persist-credentials: false
-      - name: Verify the landed revision
-        if: github.event_name == 'pull_request_target'
+      - name: Find the pull request that landed
+        id: merged
+        if: github.event_name == 'push'
         env:
-          LANDED_SHA: ${{ github.event.pull_request.merge_commit_sha }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          test "$(git rev-parse HEAD)" = "$LANDED_SHA"
-          git merge-base --is-ancestor "$LANDED_SHA" origin/main
-      - uses: actions/setup-python@v5
-        with:
-          python-version-file: .python-version
+          event="$RUNNER_TEMP/merged-pull-request.json"
+          for attempt in 1 2 3 4 5; do
+            gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/pulls" \
+              --jq "{pull_request: ([.[] | select(.merge_commit_sha == \"$GITHUB_SHA\" and .merged_at != null)][0])}" > "$event"
+            url=$(jq -r '.pull_request.html_url // empty' "$event")
+            [ -n "$url" ] && break
+            sleep 5
+          done
+          if [ -z "$url" ]; then
+            echo "::notice::No pull request landed as $GITHUB_SHA, so there is no evidence to publish."
+          fi
+          echo "pr-url=$url" >> "$GITHUB_OUTPUT"
+          echo "EVIDENCE_EVENT_PATH=$event" >> "$GITHUB_ENV"
       - name: Select declared test
         id: selection
-        run: python scripts/feature_evidence.py select
-      - name: Install backend dependencies
-        if: steps.selection.outputs.mode != 'ci-only'
-        run: python -m pip install -r requirements.txt
-      - uses: actions/setup-node@v4
+        if: github.event_name == 'pull_request' || steps.merged.outputs.pr-url != ''
+        run: python3 scripts/feature_evidence.py select
+      - uses: ./.github/actions/python-env
+        if: steps.selection.outputs.mode && steps.selection.outputs.mode != 'ci-only'
+      - uses: ./.github/actions/node-env
+        if: steps.selection.outputs.mode == 'browser-video'
+      - uses: actions/cache@v4
         if: steps.selection.outputs.mode == 'browser-video'
         with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
-      - name: Install browser test dependencies
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('frontend/package-lock.json') }}
+      - name: Install the browser
         if: steps.selection.outputs.mode == 'browser-video'
         working-directory: frontend
-        run: |
-          npm ci
-          npx playwright install --with-deps chromium
+        env:
+          # The runner image already has Chromium's libraries. The extra fonts
+          # only matter in the recording that people watch.
+          SYSTEM_PACKAGES: ${{ github.event_name == 'push' && '--with-deps' || '' }}
+        run: npx playwright install $SYSTEM_PACKAGES chromium
       - name: Install video encoder
-        if: github.event_name == 'pull_request_target' && steps.selection.outputs.mode == 'browser-video'
+        if: github.event_name == 'push' && steps.selection.outputs.mode == 'browser-video'
         run: command -v ffmpeg || sudo apt-get install -y ffmpeg
       - name: Run the declared test
-        if: steps.selection.outputs.mode != 'ci-only'
+        if: steps.selection.outputs.mode && steps.selection.outputs.mode != 'ci-only'
         env:
-          RECORD_ON_MERGE: ${{ github.event_name == 'pull_request_target' && '--record' || '' }}
+          RECORD_ON_MERGE: ${{ github.event_name == 'push' && '--record' || '' }}
         run: |
           if [ "$RECORD_ON_MERGE" = "--record" ]; then
             python scripts/feature_evidence.py run --record
@@ -66,12 +87,12 @@ jobs:
             python scripts/feature_evidence.py run
           fi
       - name: Prepare passing evidence
-        if: github.event_name == 'pull_request_target' && steps.selection.outputs.mode != 'ci-only'
+        if: github.event_name == 'push' && steps.selection.outputs.mode && steps.selection.outputs.mode != 'ci-only'
         env:
           EVIDENCE_DIR: ${{ runner.temp }}/feature-evidence
         run: python scripts/feature_evidence.py collect
       - name: Save passing evidence
-        if: github.event_name == 'pull_request_target' && steps.selection.outputs.mode != 'ci-only'
+        if: github.event_name == 'push' && steps.selection.outputs.mode && steps.selection.outputs.mode != 'ci-only'
         uses: actions/upload-artifact@v4
         with:
           name: feature-evidence
@@ -92,18 +113,14 @@ jobs:
   publish:
     name: Deliver to Slack
     needs: test
-    if: github.event_name == 'pull_request_target' && github.event.pull_request.merged == true && needs.test.outputs.mode != 'ci-only'
+    if: github.event_name == 'push' && needs.test.outputs.mode && needs.test.outputs.mode != 'ci-only'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.merge_commit_sha }}
           persist-credentials: false
           sparse-checkout: scripts
-      - uses: actions/setup-python@v5
-        with:
-          python-version-file: .python-version
       - uses: actions/download-artifact@v4
         with:
           name: feature-evidence
@@ -112,6 +129,6 @@ jobs:
         env:
           EVIDENCE_DIR: ${{ runner.temp }}/feature-evidence
           SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
-          PR_URL: ${{ github.event.pull_request.html_url }}
+          PR_URL: ${{ needs.test.outputs.pr-url }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: python scripts/feature_evidence.py publish
+        run: python3 scripts/feature_evidence.py publish

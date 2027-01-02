@@ -45,6 +45,9 @@ MAX_ERROR_CHARS = 2_000
 MODEL_PRICES: dict[str, tuple[float, float]] = {
     "openai/gpt-oss-120b": (0.15, 0.60),
     "openai/gpt-oss-20b": (0.075, 0.30),
+    # The backup service (developers.cloudflare.com/workers-ai/platform/pricing, Dec 2026).
+    "@cf/openai/gpt-oss-120b": (0.35, 0.75),
+    "@cf/openai/gpt-oss-20b": (0.20, 0.30),
     "llama-3.3-70b-versatile": (0.59, 0.79),
     "llama-3.1-8b-instant": (0.05, 0.08),
 }

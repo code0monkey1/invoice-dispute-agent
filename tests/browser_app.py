@@ -26,6 +26,8 @@ class ReminderModel(ScriptedModel):
             reply = tool_call("mark_invoice_pending", follow_up_date="2020-01-03")
         elif "confirming the payment date" in text:
             reply = tool_call("draft_payment_date_confirmation")
+        elif "escalate" in text.lower():
+            reply = tool_call("escalate_dispute")
         else:
             reply = tool_call("draft_polite_reminder")
         return ChatResult(generations=[ChatGeneration(message=reply)])

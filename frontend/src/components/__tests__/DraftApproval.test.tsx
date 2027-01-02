@@ -186,3 +186,17 @@ describe('DraftApproval promised payment date', () => {
     expect(screen.getByText(/Friday, December 25, 2026/)).toBeVisible();
   });
 });
+
+describe('DraftApproval escalation', () => {
+  it('names the current and next level, and confirms or dismisses', async () => {
+    const user = userEvent.setup()
+    const onApprove = vi.fn(), onReject = vi.fn()
+    render(<DraftApproval interrupt={{ tool: 'escalate_dispute', args: {}, description: '' }}
+      onApprove={onApprove} onReject={onReject} loading={false} level={1} />)
+    expect(screen.getByText('Level: Friendly to Formal')).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Confirm/ }))
+    await user.click(screen.getByRole('button', { name: /Dismiss/ }))
+    expect(onApprove).toHaveBeenCalledOnce()
+    expect(onReject).toHaveBeenCalledOnce()
+  })
+})
