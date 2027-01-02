@@ -62,7 +62,7 @@ export default function InvoiceTable({ invoices, onSettle }: InvoiceTableProps) 
   return (
     <section aria-labelledby="invoices-title">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <h2 id="invoices-title" className="text-[20px] font-semibold">Invoices</h2>
+        <h2 id="invoices-title" className="text-[20px] font-bold text-gray-900 font-[family-name:var(--font-heading)]">Invoices</h2>
         <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter invoices">
           {FILTERS.map((f) => {
             const count = rows.filter((r) => f.match(r.status.kind)).length
@@ -73,20 +73,20 @@ export default function InvoiceTable({ invoices, onSettle }: InvoiceTableProps) 
                 onClick={() => setFilter(f.id)}
                 aria-pressed={selected}
                 className={`rounded-full px-3.5 py-1.5 text-[14px] font-semibold border transition-colors ${
-                  selected ? 'bg-ink text-white border-ink' : 'bg-white border-line text-body hover:border-ink'
+                  selected ? 'bg-gray-900 text-white border-gray-900 shadow-sm' : 'bg-white border-orange-100 text-gray-700 hover:border-[#FF6B35]/60'
                 }`}
               >
-                {f.label} <span className={`tabular-nums ${selected ? 'text-white/70' : 'text-muted'}`}>{count}</span>
+                {f.label} <span className={`tabular-nums ${selected ? 'text-white/70' : 'text-gray-400'}`}>{count}</span>
               </button>
             )
           })}
         </div>
       </div>
 
-      <div className="mt-4 rounded-xl bg-white border border-line overflow-hidden">
+      <div className="mt-4 rounded-2xl bg-white border border-orange-100/80 shadow-sm overflow-hidden">
         <table className="w-full text-left">
           <thead>
-            <tr className="border-b border-line text-[14px] text-muted">
+            <tr className="border-b border-orange-100/70 bg-orange-50/40 text-[13px] text-gray-500">
               <th className="font-medium px-5 py-3">Client</th>
               <th className="font-medium px-5 py-3 hidden md:table-cell">Invoice</th>
               <th className="font-medium px-5 py-3 text-right">Balance</th>
@@ -107,7 +107,7 @@ export default function InvoiceTable({ invoices, onSettle }: InvoiceTableProps) 
                   onClick={() => navigate(`/invoice/${inv.id}`)}
                   onMouseEnter={() => prefetch(inv.id)}
                   onFocus={() => prefetch(inv.id)}
-                  className="border-b last:border-b-0 border-[#F6EDE3] hover:bg-card cursor-pointer group"
+                  className="border-b last:border-b-0 border-orange-100/50 hover:bg-orange-50/40 cursor-pointer group transition-colors"
                 >
                   <td className="px-5 py-4">
                     <Link

@@ -28,5 +28,10 @@
     "mode": "browser-video",
     "target": "e2e/missed-promise-follow-up.e2e.ts",
     "description": "A client missed the date they promised to pay by. The dashboard showed the date in red, the daily check prepared one follow-up email saying how many days had passed, and it was sent only after the freelancer approved it."
+  },
+  "landing-page": {
+    "mode": "browser-video",
+    "target": "e2e/landing-page.e2e.ts",
+    "description": "The restored landing page walkthrough, scenario selector, keyboard-safe demo modal, and phone layout all work cleanly."
   }
 }

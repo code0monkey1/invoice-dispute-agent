@@ -3,11 +3,11 @@ from dotenv import load_dotenv
 load_dotenv()
 
 from langchain.agents import create_agent
-from langchain.chat_models import init_chat_model
 import os
 from langchain.agents.middleware import HumanInTheLoopMiddleware
 
 from src.checkpointer import make_checkpointer
+from src.models import BackupModelMiddleware, backup_model, groq_model
 from src.state import InvoiceDisputeState, FreelancerContext
 from src.middleware.dynamic_tools import dynamic_tool_middleware, enforce_tool_gate
 from src.middleware.approval_policy import APPROVAL_REQUIRED
@@ -52,15 +52,19 @@ GROQ_MODEL = os.getenv("GROQ_MODEL") or "openai/gpt-oss-120b"
 # One stuck call must not use up the server's whole 60-second limit.
 MODEL_TIMEOUT_SECONDS = 20
 
-model = init_chat_model(GROQ_MODEL, model_provider="groq", timeout=MODEL_TIMEOUT_SECONDS)
+model = groq_model(GROQ_MODEL, timeout=MODEL_TIMEOUT_SECONDS)
+backup = backup_model(GROQ_MODEL, timeout=MODEL_TIMEOUT_SECONDS)  # None unless it is configured
 
 # Each invoice's conversation: Postgres when DATABASE_URL is set, memory for local runs
 # (checkpointer_status() says which, and whether it works; /api/health reports it).
 checkpointer, checkpointer_status = make_checkpointer(os.getenv("DATABASE_URL"))
 
 
-def build_agent(model, checkpointer):
-    """The agent graph. Tests build it with a scripted model to exercise real HITL flows."""
+def build_agent(model, checkpointer, backup=None):
+    """The agent graph. Tests build it with a scripted model to exercise real HITL flows.
+
+    `backup` answers when `model`'s service is unavailable (src/models.py).
+    """
     return create_agent(
         model=model,
         tools=ALL_TOOLS,
@@ -70,6 +74,7 @@ def build_agent(model, checkpointer):
         middleware=[
             dynamic_tool_middleware,
             escalation_prompt,
+            *([BackupModelMiddleware(backup)] if backup is not None else []),
             # Innermost model-call wrapper: records the prompt and tools as sent.
             tracing_middleware,
             HumanInTheLoopMiddleware(
@@ -85,4 +90,4 @@ def build_agent(model, checkpointer):
     )
 
 
-agent = build_agent(model, checkpointer)
+agent = build_agent(model, checkpointer, backup)

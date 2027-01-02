@@ -47,7 +47,9 @@ def _last_message(messages: list[BaseMessage]) -> dict | None:
 class TracingMiddleware(AgentMiddleware):
     def wrap_model_call(self, request: ModelRequest, handler: Callable[[ModelRequest], ModelResponse]):
         system_prompt = _text(request.system_message.content) if request.system_message else ""
+        model = _model_name(request.model)
         payload: dict[str, Any] = {
+            "model": model,  # the run keeps only its first model; the backup may answer later calls
             "level": request.state.get("escalation_level", 0),
             "tools_offered": [getattr(t, "name", str(t)) for t in (request.tools or [])],
             "tool_choice": request.tool_choice,
@@ -56,7 +58,6 @@ class TracingMiddleware(AgentMiddleware):
             "message_count": len(request.messages),
             "last_message": _last_message(request.messages),
         }
-        model = _model_name(request.model)
         t0 = time.monotonic()
         try:
             response = handler(request)

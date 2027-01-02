@@ -126,15 +126,15 @@ export function InvoiceGeneratorPage() {
   }, [buildBlob, data, navigate, queryClient, saveProfile, saveGenerated]);
 
   return (
-    <div className="max-w-7xl mx-auto px-4 py-8 space-y-8">
-      <header className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold text-ink">Generate invoice</h1>
+    <div className="space-y-8">
+      <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <h1 className="text-3xl font-extrabold text-gray-900 font-[family-name:var(--font-heading)] tracking-tight">Generate invoice</h1>
         <div className="flex items-center gap-3">
           <button
             type="button"
             onClick={onDownload}
             disabled={!isValid || submitting}
-            className="px-4 py-2 text-sm font-medium text-body border border-slate-300 rounded-md hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed"
+            className="px-4 py-2.5 text-sm font-bold text-gray-700 bg-white border border-orange-200/80 rounded-xl shadow-sm hover:border-[#FF6B35]/60 hover:bg-orange-50/40 transition-all disabled:opacity-50 disabled:cursor-not-allowed font-[family-name:var(--font-heading)]"
           >
             Download PDF
           </button>
@@ -142,7 +142,7 @@ export function InvoiceGeneratorPage() {
             type="button"
             onClick={onSaveAndDownload}
             disabled={!isValid || submitting}
-            className="btn-coral px-4 py-2 text-sm font-medium rounded-md"
+            className="bg-gradient-to-r from-[#FF6B35] to-[#FF8F65] hover:from-[#F2551C] hover:to-[#FF6B35] text-white px-5 py-2.5 text-sm font-bold rounded-xl shadow-lg shadow-orange-300/35 transition-all disabled:opacity-50 disabled:cursor-not-allowed font-[family-name:var(--font-heading)]"
           >
             {submitting ? 'Saving…' : 'Save & Download'}
           </button>
@@ -150,26 +150,28 @@ export function InvoiceGeneratorPage() {
       </header>
 
       {error && (
-        <div role="alert" className="rounded border border-rose-300 bg-rose-50 p-3 text-sm text-rose-800">
+        <div role="alert" className="rounded-xl border border-rose-300 bg-rose-50 p-3.5 text-sm text-rose-800">
           {error}
         </div>
       )}
 
-      <section className="space-y-3">
-        <label className="text-xs uppercase font-semibold text-muted tracking-wider">Template</label>
+      <section className="space-y-3 rounded-2xl bg-white/90 border border-orange-100/80 p-5 shadow-sm">
+        <label className="text-xs uppercase font-bold text-[#FF6B35] tracking-wider">Template</label>
         <TemplatePicker value={data.template} onChange={setTemplate} />
       </section>
 
-      <div className="grid lg:grid-cols-2 gap-8">
-        <InvoiceGeneratorForm
-          data={data}
-          errors={errors}
-          onSenderChange={setSender}
-          onField={setField}
-          onLineItemsChange={setLineItemsCb}
-        />
-        <div className="sticky top-4 h-[800px]">
-          <PDFPreview data={previewData} className="w-full h-full border rounded-md overflow-hidden bg-white" />
+      <div className="grid lg:grid-cols-2 gap-8 items-start">
+        <div className="rounded-2xl bg-white/90 border border-orange-100/80 p-5 sm:p-6 shadow-sm">
+          <InvoiceGeneratorForm
+            data={data}
+            errors={errors}
+            onSenderChange={setSender}
+            onField={setField}
+            onLineItemsChange={setLineItemsCb}
+          />
+        </div>
+        <div className="sticky top-20 h-[760px]">
+          <PDFPreview data={previewData} className="w-full h-full border border-orange-100/80 rounded-2xl shadow-sm overflow-hidden bg-white" />
         </div>
       </div>
     </div>
