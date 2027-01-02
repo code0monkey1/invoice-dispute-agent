@@ -140,7 +140,9 @@ def main():
             publish(Path(os.environ["EVIDENCE_DIR"]), os.getenv("SLACK_BOT_TOKEN"),
                     os.environ["PR_URL"], os.environ["RUN_URL"])
             return
-        event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8"))
+        # After a merge the workflow runs on a push, whose event has no pull request, so it supplies one.
+        event_path = os.getenv("EVIDENCE_EVENT_PATH") or os.environ["GITHUB_EVENT_PATH"]
+        event = json.loads(Path(event_path).read_text(encoding="utf-8"))
         selection = select(event)
         if args.operation == "select":
             with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
